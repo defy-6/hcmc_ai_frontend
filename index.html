@@ -617,11 +617,17 @@ function setStatus(msg,type='normal'){
   if(type==='error') sdot.classList.add('error');
 }
 
-const API_BASE="http://127.0.0.1:8000";
+const API_BASE="https://hcmc-ai-backend.onrender.com";
 const MAPILLARY_TOKEN="MLY|25832260446429053|f248da43d32da93ed9936e7b0c2a9535";
 const CLUSTER_NAME_MAP={0:"Walkable Low-Density",1:"Motorcycle-Dependent Transitional",2:"Low-Activity Peripheral",3:"High-Accessibility Urban Core",4:"Hyper-Dense Underserved"};
 const CLUSTER_COLOR_MAP={0:"#4ade80",1:"#60a5fa",2:"#fb923c",3:"#f87171",4:"#c084fc"};
-const FILES={congestion:"grid_500m_daytype_3hour_top1_3_with_congestion_reason.geojson",landuseGrid:"HCMC_grid_500_scaled.geojson",busStops:"Bus_Stop.geojson",streetPoints:"points_time_processed.csv"};
+const R2_BASE="https://pub-78dc8c797bbd4e06863a77149b681a33.r2.dev";
+const FILES={
+  congestion:"grid_500m_daytype_3hour_top1_3_with_congestion_reason.geojson",
+  landuseGrid:"HCMC_grid_500_scaled.geojson",
+  busStops:"Bus_Stop.geojson",
+  streetPoints:`${R2_BASE}/points_time_processed.csv`
+};
 const RF=[
   {key:"pop_est_grid_scaled",label:"Population\nIntensity"},
   {key:"CI_final_mean_scaled",label:"Congestion\nLevel"},
