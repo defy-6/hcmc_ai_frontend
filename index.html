@@ -1,0 +1,1869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>HCMC Urban Mobility Analyser</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<link href="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.css" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#0f1115;--panel:rgba(255,255,255,0.07);--ph:rgba(255,255,255,0.11);
+  --bd:rgba(255,255,255,0.13);--bdh:rgba(255,255,255,0.24);
+  --tx:#f0f4f8;--mu:#8fa3ba;--soft:rgba(240,244,248,0.55);
+  --ac:#8db7ff;--ac2:#c9dcff;
+  --red:#f87171;--green:#4ade80;--amber:#fbbf24;--purple:#c084fc;--teal:#2dd4bf;
+  --r:14px;--rs:9px;--rpill:999px;
+  --shadow:0 10px 30px rgba(0,0,0,0.32);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;font-family:var(--sans);color:var(--tx);-webkit-font-smoothing:antialiased;overflow:hidden;}
+body{background:radial-gradient(circle at top left,rgba(90,110,180,0.16),transparent 32%),radial-gradient(circle at top right,rgba(120,170,255,0.10),transparent 26%),linear-gradient(180deg,#0f1115 0%,#121722 100%);}
+.topbar{position:fixed;top:0;left:0;right:0;z-index:200;height:54px;backdrop-filter:blur(16px);background:rgba(15,17,21,0.82);border-bottom:1px solid var(--bd);display:flex;align-items:center;padding:0 18px;gap:16px;}
+.brand{display:flex;flex-direction:column;gap:1px;flex-shrink:0;}
+.brand-title{font-size:13px;font-weight:700;color:var(--tx);}
+.brand-sub{font-size:9px;color:var(--mu);letter-spacing:.06em;text-transform:uppercase;}
+.nav-tabs{display:flex;gap:5px;flex:1;}
+.nav-tab{display:inline-flex;align-items:center;gap:6px;padding:5px 13px;border-radius:var(--rpill);border:1px solid var(--bd);background:rgba(255,255,255,0.04);color:var(--mu);font-size:12px;font-weight:500;cursor:pointer;transition:all .18s;user-select:none;}
+.nav-tab:hover{background:var(--ph);color:var(--tx);border-color:var(--bdh);}
+.nav-tab.active{background:rgba(141,183,255,0.14);border-color:rgba(141,183,255,0.32);color:var(--ac2);}
+.topbar-right{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.spill{display:flex;align-items:center;gap:6px;padding:4px 11px;border-radius:var(--rpill);background:rgba(255,255,255,0.05);border:1px solid var(--bd);font-size:11px;color:var(--mu);max-width:420px;}
+.sdot{width:6px;height:6px;border-radius:50%;background:var(--green);flex-shrink:0;}
+.sdot.loading{background:var(--amber);animation:pulse 1.2s ease-in-out infinite;}
+.sdot.error{background:var(--red);}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+.view{display:none;position:fixed;top:54px;left:0;right:0;bottom:0;}
+.view.active{display:flex;}
+
+#view-map{flex-direction:row;padding:12px;gap:12px;overflow:hidden;}
+.map-col{flex:1.85;min-width:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--bd);border-radius:var(--r);overflow:hidden;backdrop-filter:blur(14px);}
+.phdr{padding:11px 15px 9px;border-bottom:1px solid var(--bd);flex-shrink:0;}
+.ptitle{font-size:13px;font-weight:700;color:var(--tx);margin-bottom:2px;}
+.psub{font-size:11px;color:var(--mu);line-height:1.5;}
+.map-wrap{flex:1;min-height:0;position:relative;}
+#map{width:100%;height:100%;z-index:1;}
+.map-legend{position:absolute;bottom:12px;left:12px;z-index:1000;background:rgba(10,12,18,0.92);backdrop-filter:blur(12px);border:1px solid var(--bd);padding:10px 12px;border-radius:var(--rs);max-width:230px;}
+.lgt{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin-top:8px;margin-bottom:5px;}
+.lgt:first-child{margin-top:0;}
+.lgi{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--tx);margin-bottom:4px;}
+.lgsw{width:10px;height:10px;border-radius:3px;border:1px solid rgba(255,255,255,0.15);flex-shrink:0;}
+.mly-panel{position:absolute;top:12px;right:12px;z-index:1100;width:400px;max-width:calc(100% - 24px);background:rgba(10,12,18,0.94);backdrop-filter:blur(16px);border:1px solid var(--bd);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);}
+.mly-panel.hidden{display:none;}
+.mly-hdr{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-bottom:1px solid var(--bd);}
+.mly-ttl{font-size:12px;font-weight:700;color:var(--tx);}
+.mly-cls{border:none;background:transparent;font-size:18px;line-height:1;cursor:pointer;color:var(--mu);}
+.mly-cls:hover{color:var(--tx);}
+#mly{width:100%;height:230px;background:#1a1f2a;}
+.mly-info{padding:8px 12px;border-top:1px solid var(--bd);}
+.mly-act{padding:0 12px 10px;}
+.info-col{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--bd);border-radius:var(--r);overflow:hidden;backdrop-filter:blur(14px);}
+.iscroll{overflow-y:auto;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.1) transparent;}
+.iscroll::-webkit-scrollbar{width:4px;}
+.iscroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:99px;}
+.isec{padding:12px 14px;border-bottom:1px solid var(--bd);}
+.isec:last-child{border-bottom:none;}
+.dc{border:1px solid var(--bd);border-radius:var(--rs);padding:10px 12px;margin-bottom:8px;background:rgba(255,255,255,0.04);}
+.dc:last-child{margin-bottom:0;}
+.lbl{font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin-bottom:4px;}
+.val{font-size:14px;font-weight:600;color:var(--tx);line-height:1.4;}
+.val.sm{font-size:12px;font-weight:400;color:var(--mu);}
+.val em{font-style:normal;color:var(--ac2);font-weight:500;}
+.ci{background:rgba(255,255,255,0.05);border-radius:6px;padding:8px 10px;margin-bottom:6px;border:1px solid var(--bd);}
+.sb{padding:10px 12px;border-radius:var(--rs);border:1px solid var(--bd);font-size:12px;color:var(--mu);background:rgba(255,255,255,0.04);line-height:1.5;}
+.sb.loading{color:var(--ac);border-color:rgba(141,183,255,0.25);background:rgba(141,183,255,0.07);}
+.sb.error{color:var(--red);border-color:rgba(248,113,113,0.25);background:rgba(248,113,113,0.07);}
+.radar-card{border:1px solid var(--bd);border-radius:var(--rs);padding:11px;margin-bottom:8px;background:rgba(255,255,255,0.04);}
+#rc-con{display:flex;justify-content:center;}
+.rl{display:flex;gap:11px;font-size:10px;color:var(--mu);flex-wrap:wrap;justify-content:center;margin-top:6px;}
+.rli{display:flex;align-items:center;gap:4px;}
+.rld{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.tree-n{margin-bottom:7px;}
+.tree-h{display:flex;justify-content:space-between;gap:10px;margin-bottom:2px;}
+.tree-l{font-size:11px;color:var(--tx);padding-left:8px;border-left:2px solid rgba(255,255,255,0.16);}
+.tree-v{font-size:11px;color:var(--mu);}
+.tree-bw{margin-left:11px;background:rgba(255,255,255,0.07);border-radius:999px;height:5px;overflow:hidden;}
+.tree-b{height:5px;background:rgba(141,183,255,0.48);border-radius:999px;}
+.cbadge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:var(--rpill);font-size:10px;font-weight:600;border:1px solid rgba(255,255,255,0.14);}
+.cdot{width:5px;height:5px;border-radius:50%;flex-shrink:0;}
+.ai-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:var(--rpill);font-size:10px;font-weight:600;background:rgba(141,183,255,0.11);border:1px solid rgba(141,183,255,0.24);color:var(--ac2);}
+.sc{border:1px solid var(--bd);border-radius:var(--rs);padding:9px 11px;margin-bottom:7px;position:relative;overflow:hidden;background:rgba(255,255,255,0.04);}
+.sc::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;}
+.sc-bus::before{background:var(--ac);}
+.sc-walk::before{background:var(--green);}
+.sc-first::before{background:var(--amber);}
+.sc-traffic::before{background:var(--purple);}
+.sc-fam{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin-bottom:2px;}
+.sc-name{font-size:12px;font-weight:600;color:var(--tx);margin-bottom:3px;}
+.sc-reason{font-size:11px;color:var(--mu);line-height:1.5;}
+.sc-foot{margin-top:5px;}
+.pri{font-size:9px;font-weight:600;padding:2px 7px;border-radius:var(--rpill);}
+.pshort{background:rgba(248,113,113,0.14);color:var(--red);border:1px solid rgba(248,113,113,0.28);}
+.pmed{background:rgba(251,191,36,0.14);color:var(--amber);border:1px solid rgba(251,191,36,0.28);}
+.sum-q{background:rgba(141,183,255,0.07);border:1px solid rgba(141,183,255,0.2);border-radius:var(--rs);padding:10px 13px;font-size:12px;color:var(--ac2);line-height:1.65;font-style:italic;}
+.pbox{white-space:pre-wrap;word-break:break-word;background:rgba(255,255,255,0.04);border:1px solid var(--bd);border-radius:6px;padding:8px 10px;font-size:11px;color:var(--mu);line-height:1.55;font-family:var(--mono);}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bdh);background:rgba(255,255,255,0.07);color:var(--tx);border-radius:var(--rs);padding:7px 13px;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;font-family:var(--sans);}
+.btn:hover{background:rgba(255,255,255,0.12);border-color:var(--ac);color:var(--ac2);}
+.btn:disabled{opacity:.38;cursor:not-allowed;}
+.btn-ac{background:rgba(141,183,255,0.13);border-color:rgba(141,183,255,0.28);color:var(--ac2);}
+.btn-ac:hover{background:rgba(141,183,255,0.21);}
+
+#view-gallery{flex-direction:column;overflow:hidden;}
+.gal-layout{display:flex;flex:1;min-height:0;}
+.gal-sidebar{width:210px;flex-shrink:0;border-right:1px solid var(--bd);display:flex;flex-direction:column;padding:12px 0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.08) transparent;}
+.gsec{font-size:9px;font-weight:700;letter-spacing:.10em;text-transform:uppercase;color:var(--mu);padding:0 14px 5px;margin-top:10px;}
+.gsec:first-child{margin-top:0;}
+.gitem{display:flex;align-items:center;gap:8px;padding:7px 14px;font-size:12px;color:var(--mu);cursor:pointer;transition:all .15s;user-select:none;}
+.gitem:hover{background:rgba(255,255,255,0.06);color:var(--tx);}
+.gitem.active{background:rgba(141,183,255,0.09);color:var(--ac2);}
+.gnum{font-family:var(--mono);font-size:9px;width:17px;height:17px;border-radius:4px;background:rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.gitem.active .gnum{background:rgba(141,183,255,0.18);color:var(--ac);}
+.gal-main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden;}
+.gal-toolbar{display:flex;align-items:center;gap:12px;padding:9px 16px;border-bottom:1px solid var(--bd);flex-shrink:0;}
+.gtitle{font-size:13px;font-weight:600;color:var(--tx);flex:1;}
+.gdesc{font-size:11px;color:var(--mu);}
+.gal-body{flex:1;overflow-y:auto;padding:20px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.1) transparent;}
+.gal-body::-webkit-scrollbar{width:5px;}
+.gal-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:99px;}
+.gal-panel{display:none;}
+.gal-panel.active{display:block;}
+.gc{background:rgba(255,255,255,0.07);border:1px solid var(--bd);border-radius:var(--r);padding:16px 18px;margin-bottom:14px;backdrop-filter:blur(10px);}
+.gc:last-child{margin-bottom:0;}
+.gc-title{font-size:9.5px;font-weight:700;letter-spacing:.10em;text-transform:uppercase;color:var(--mu);padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.09);margin-bottom:12px;}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.threecol{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
+.hmg{display:grid;gap:3px;align-items:center;}
+.hcl{font-size:8px;color:var(--mu);text-align:center;line-height:1.2;font-family:var(--mono);}
+.hrl{font-size:10px;color:var(--mu);text-align:right;padding-right:6px;}
+.hc{height:28px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:7px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;}
+.hc.demand{background:#fff0e6;color:#c2410c;border:1px solid #fed7aa;}
+.hc.supply{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;}
+.hc.mismatch{background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;}
+.hc.moderate{background:#fffbeb;color:#b45309;border:1px solid #fde68a;}
+.hc.none{background:rgba(255,255,255,0.05);color:var(--mu);border:1px solid rgba(255,255,255,0.09);}
+.stile{border-radius:var(--rs);padding:12px 14px;display:flex;flex-direction:column;gap:4px;border:1px solid;}
+.stile.demand{background:rgba(255,120,40,0.1);border-color:rgba(255,120,40,0.25);}
+.stile.mismatch{background:rgba(124,58,237,0.12);border-color:rgba(124,58,237,0.28);}
+.stile.supply{background:rgba(248,113,113,0.1);border-color:rgba(248,113,113,0.25);}
+.stile.moderate{background:rgba(251,191,36,0.1);border-color:rgba(251,191,36,0.25);}
+.stnum{font-size:26px;font-weight:600;letter-spacing:-.02em;}
+.stile.demand .stnum{color:#fb923c;}.stile.mismatch .stnum{color:var(--purple);}.stile.supply .stnum{color:var(--red);}.stile.moderate .stnum{color:var(--amber);}
+.stlbl{font-size:10.5px;font-weight:600;}
+.stile.demand .stlbl{color:#fb923c;}.stile.mismatch .stlbl{color:var(--purple);}.stile.supply .stlbl{color:var(--red);}.stile.moderate .stlbl{color:var(--amber);}
+.stdesc{font-size:10px;color:var(--mu);line-height:1.4;}
+.fam-card{border-radius:var(--r);border:1px solid;overflow:hidden;display:flex;flex-direction:column;}
+.fam-bus{border-color:rgba(141,183,255,0.25);background:rgba(141,183,255,0.06);}
+.fam-walk{border-color:rgba(74,222,128,0.25);background:rgba(74,222,128,0.06);}
+.fam-first{border-color:rgba(251,191,36,0.25);background:rgba(251,191,36,0.06);}
+.fam-traffic{border-color:rgba(192,132,252,0.25);background:rgba(192,132,252,0.06);}
+.fhdr{padding:10px 12px 8px;display:flex;align-items:flex-start;gap:8px;border-bottom:1px solid rgba(255,255,255,0.09);}
+.ficon{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;}
+.fam-bus .ficon{background:var(--ac);}.fam-walk .ficon{background:var(--green);}.fam-first .ficon{background:var(--amber);}.fam-traffic .ficon{background:var(--purple);}
+.fname{font-size:11.5px;font-weight:600;line-height:1.2;}
+.fam-bus .fname{color:var(--ac2);}.fam-walk .fname{color:#86efac;}.fam-first .fname{color:#fde68a;}.fam-traffic .fname{color:#e9d5ff;}
+.fgoal{font-size:9.5px;color:var(--mu);line-height:1.35;}
+.flist{padding:8px 10px 10px;display:flex;flex-direction:column;gap:5px;}
+.fitem{display:flex;align-items:flex-start;gap:7px;background:rgba(255,255,255,0.06);border-radius:5px;padding:7px 9px;border:1px solid rgba(255,255,255,0.1);}
+.fnum{font-family:var(--mono);font-size:9px;color:var(--mu);flex-shrink:0;padding-top:1px;}
+.finame{font-size:11px;font-weight:600;color:var(--tx);line-height:1.2;}
+.fidesc{font-size:9.5px;color:var(--mu);line-height:1.35;}
+.ftags{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px;}
+.ftag{font-size:8px;font-weight:600;padding:1px 6px;border-radius:var(--rpill);background:rgba(141,183,255,0.12);color:var(--ac);border:1px solid rgba(141,183,255,0.22);}
+.no-data{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;text-align:center;color:var(--mu);}
+.no-data-icon{font-size:36px;margin-bottom:14px;opacity:.4;}
+.no-data-title{font-size:15px;font-weight:600;margin-bottom:6px;color:var(--mu);}
+.no-data-sub{font-size:12px;line-height:1.6;max-width:280px;}
+
+#view-ba{flex-direction:column;overflow:hidden;}
+.ba-layout{flex:1;min-height:0;display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;padding:16px;overflow:hidden;}
+.ba-sidebar{display:flex;flex-direction:column;gap:12px;overflow:hidden;}
+.ba-shead{flex-shrink:0;}
+.ba-kicker{display:inline-flex;align-items:center;padding:5px 11px;border-radius:var(--rpill);border:1px solid var(--bd);background:rgba(255,255,255,0.04);color:var(--mu);font-size:10px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:10px;}
+.ba-stitle{font-size:18px;font-weight:700;margin-bottom:6px;}
+.ba-sdesc{font-size:12px;color:var(--mu);line-height:1.6;}
+.ba-list{display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.08) transparent;}
+.ba-list::-webkit-scrollbar{width:4px;}
+.ba-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:99px;}
+.ba-item{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;width:100%;padding:9px;border-radius:var(--r);border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);color:var(--tx);cursor:pointer;transition:.2s ease;text-align:left;font-family:var(--sans);}
+.ba-item:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.18);transform:translateY(-1px);}
+.ba-item.active{background:rgba(255,255,255,0.11);border-color:rgba(255,255,255,0.24);}
+.ba-thumb{width:64px;height:64px;border-radius:10px;overflow:hidden;background:rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;}
+.ba-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+.ba-itext{display:flex;flex-direction:column;justify-content:center;gap:3px;}
+.ba-ititle{font-size:13px;font-weight:600;line-height:1.3;}
+.ba-isub{font-size:11px;color:var(--mu);line-height:1.4;}
+.ba-viewer{background:var(--panel);border:1px solid var(--bd);border-radius:var(--r);backdrop-filter:blur(14px);display:flex;flex-direction:column;overflow:hidden;}
+.ba-vhdr{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:14px 16px;border-bottom:1px solid var(--bd);flex-shrink:0;}
+.ba-vtitle{font-size:16px;font-weight:600;margin-bottom:4px;}
+.ba-vsub{font-size:12px;color:var(--mu);line-height:1.5;max-width:480px;}
+.ba-vstatus{padding:6px 12px;border-radius:var(--rpill);border:1px solid var(--bd);background:rgba(255,255,255,0.04);font-size:11px;color:var(--mu);white-space:nowrap;flex-shrink:0;}
+.ba-compare-wrap{flex:1;min-height:0;padding:16px;display:flex;flex-direction:column;gap:12px;}
+.ba-compare{position:relative;width:100%;flex:1;min-height:200px;overflow:hidden;border-radius:18px;background:#08101e;user-select:none;border:1px solid var(--bd);}
+.ba-compare img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;-webkit-user-drag:none;background:#08101e;}
+.ba-after-wrap{position:absolute;inset:0 auto 0 0;width:50%;overflow:hidden;}
+.ba-after-img{position:absolute;inset:0;width:200%;max-width:none;height:100%;object-fit:cover;}
+.ba-overlay-top{position:absolute;inset:12px 12px auto 12px;display:flex;justify-content:space-between;z-index:4;pointer-events:none;}
+.ba-chip{padding:5px 11px;border-radius:var(--rpill);background:rgba(10,14,22,0.6);border:1px solid rgba(255,255,255,0.12);color:#fff;font-size:10.5px;font-weight:600;letter-spacing:.04em;backdrop-filter:blur(10px);}
+.ba-slider-line{position:absolute;inset:0 auto 0;width:2px;background:rgba(255,255,255,0.9);z-index:5;transform:translateX(-1px);}
+.ba-handle{position:absolute;top:50%;left:50%;width:42px;height:42px;transform:translate(-50%,-50%);border-radius:50%;border:1px solid rgba(255,255,255,0.85);background:rgba(255,255,255,0.12);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;color:#fff;cursor:ew-resize;font-size:11px;letter-spacing:.06em;}
+.ba-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;flex-shrink:0;}
+.ba-pills{display:flex;gap:7px;flex-wrap:wrap;}
+.ba-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:var(--rpill);border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:var(--tx);font-size:11.5px;cursor:pointer;transition:.18s;font-family:var(--sans);}
+.ba-pill:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.2);}
+.ba-pill.active{background:rgba(255,255,255,0.13);border-color:rgba(255,255,255,0.26);}
+.ba-pill-thumb{width:16px;height:16px;border-radius:50%;overflow:hidden;background:rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0;}
+.ba-pill-thumb img{width:100%;height:100%;object-fit:cover;}
+.ba-note{font-size:11px;color:var(--mu);}
+.ba-prompt-card{flex-shrink:0;background:rgba(255,255,255,0.04);border:1px solid var(--bd);border-radius:14px;padding:14px 16px;}
+.ba-prompt-title{font-size:10px;font-weight:700;letter-spacing:.10em;text-transform:uppercase;color:var(--mu);margin-bottom:10px;}
+.ba-prompt-box{white-space:pre-wrap;word-break:break-word;font-size:9.5px;line-height:1.7;color:var(--tx);font-family:'Calibri','Candara','Segoe UI',sans-serif;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:12px 14px;min-height:72px;}
+
+.leaflet-popup-content-wrapper{background:rgba(12,14,20,0.96)!important;border:1px solid var(--bd)!important;border-radius:9px!important;color:var(--tx)!important;}
+.leaflet-popup-tip{background:rgba(12,14,20,0.96)!important;}
+.leaflet-popup-content{color:var(--tx)!important;font-family:var(--sans)!important;font-size:12px!important;}
+.leaflet-popup-content strong{color:var(--ac2)!important;}
+.leaflet-tooltip{background:rgba(12,14,20,0.9)!important;border:1px solid var(--bd)!important;color:var(--tx)!important;font-family:var(--sans)!important;font-size:11.5px!important;border-radius:7px!important;}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-title">HCMC Urban Mobility Analyser</div>
+    <div class="brand-sub">Ho Chi Minh City · Grid-level Analysis</div>
+  </div>
+  <nav class="nav-tabs">
+    <div class="nav-tab active" onclick="switchView('map')">
+      <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M2 4l4-2 4 2 4-2v10l-4 2-4-2-4 2V4z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><line x1="6" y1="2" x2="6" y2="14" stroke="currentColor" stroke-width="1.4"/><line x1="10" y1="4" x2="10" y2="16" stroke="currentColor" stroke-width="1.4"/></svg>
+      Map Analyser
+    </div>
+    <div class="nav-tab" onclick="switchView('gallery')" id="tab-gallery">
+      <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="6" height="6" rx="1.5" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="1" width="6" height="6" rx="1.5" stroke="currentColor" stroke-width="1.4"/><rect x="1" y="9" width="6" height="6" rx="1.5" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="9" width="6" height="6" rx="1.5" stroke="currentColor" stroke-width="1.4"/></svg>
+      Analysis Gallery
+    </div>
+    <div class="nav-tab" onclick="switchView('ba')" id="tab-ba">
+      <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><rect x="1" y="2" width="6.5" height="12" rx="1.5" stroke="currentColor" stroke-width="1.4"/><rect x="8.5" y="2" width="6.5" height="12" rx="1.5" stroke="currentColor" stroke-width="1.4"/></svg>
+      Before / After
+    </div>
+  </nav>
+  <div class="topbar-right">
+    <div class="spill"><div class="sdot loading" id="sdot"></div><span id="stxt">Loading data…</span></div>
+  </div>
+</header>
+
+<div class="view active" id="view-map">
+  <div class="map-col">
+    <div class="phdr">
+      <div class="ptitle">HCMC Grid Mobility Cluster Map</div>
+      <div class="psub">Click a grid to load AI diagnosis. Select a street-view point to inspect the scene and generate an image prompt.</div>
+    </div>
+    <div class="map-wrap">
+      <div id="map"></div>
+      <div id="legend" class="map-legend"></div>
+      <div id="mly-panel" class="mly-panel hidden">
+        <div class="mly-hdr">
+          <div class="mly-ttl">Street View Preview · Mapillary</div>
+          <button id="close-mly" class="mly-cls" type="button">×</button>
+        </div>
+        <div id="mly"></div>
+        <div id="mly-info" class="mly-info"><div class="val sm">Select a street-view point on the map.</div></div>
+        <div class="mly-act" style="display:flex;flex-direction:column;gap:6px;">
+          <div style="font-size:10px;color:var(--mu);line-height:1.4;">
+            Preview only — no AI processing. Go to <strong style="color:var(--ac2);">Gallery → P06</strong> to start the AI pipeline.
+          </div>
+          <button class="btn btn-ac" type="button" id="gen-btn" disabled>Generate Image Prompt (P05)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="info-col">
+    <div class="phdr">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div class="ptitle">Grid Details</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button class="btn" type="button" id="refresh-ai-btn" style="display:none;">Re-analyse</button>
+          <div class="ai-badge" id="ai-badge" style="display:none;">Gemini 2.5 Flash</div>
+        </div>
+      </div>
+    </div>
+    <div class="iscroll"><div class="isec" id="details"><div class="sb">Click a grid on the map to inspect its details.</div></div></div>
+  </div>
+</div>
+
+<div class="view" id="view-gallery">
+  <div class="gal-layout">
+    <div class="gal-sidebar">
+      <div class="gsec">Analysis</div>
+      <div class="gitem active" onclick="showPanel(this,'p01')"><span class="gnum">01</span>Grid Detail</div>
+      <div class="gitem" onclick="showPanel(this,'p02')"><span class="gnum">02</span>Congestion Pattern</div>
+      <div class="gitem" onclick="showPanel(this,'p03')"><span class="gnum">03</span>AI Diagnosis</div>
+      <div class="gitem" onclick="showPanel(this,'p04')"><span class="gnum">04</span>Strategy Library</div>
+      <div class="gitem" onclick="showPanel(this,'p05')"><span class="gnum">05</span>Street View &amp; Prompt</div>
+      <div class="gitem" onclick="showPanel(this,'p06')"><span class="gnum">06</span>AI Image Pipeline</div>
+
+<div class="gitem" onclick="showPanel(this,'p07')"><span class="gnum">07</span>Shared Mobility</div>
+
+<div class="gsec">Future Potential</div>
+<div class="gitem" onclick="showPanel(this,'p08')"><span class="gnum">08</span>Real-time Data</div>
+<div class="gitem" onclick="showPanel(this,'p09')"><span class="gnum">09</span>Gov Planning Integration</div>
+<div class="gitem" onclick="showPanel(this,'p10')"><span class="gnum">10</span>Advanced Analytics</div>
+    </div>
+    <div class="gal-main">
+      <div class="gal-toolbar">
+        <div style="display:flex;flex-direction:column;gap:1px;flex:1;">
+          <div class="gtitle" id="g-title">01 · Grid Detail</div>
+          <div class="gdesc" id="g-desc">Urban indicator profile and land use composition for the selected grid</div>
+        </div>
+        <div id="g-grid-ref" style="font-size:10px;color:var(--mu);font-family:var(--mono);"></div>
+      </div>
+      <div class="gal-body">
+        <div class="gal-panel active" id="p01">
+          <div id="p01-nodata" class="no-data"><div class="no-data-icon">1</div><div class="no-data-title">No grid selected</div><div class="no-data-sub">Click a grid on the Map Analyser to load its urban indicator profile here.</div></div>
+          <div id="p01-content" style="display:none;">
+            <div class="gc"><div class="gc-title">Urban Indicator Profile — City-wide Z-score</div><div id="p01-radar-wrap" style="display:flex;justify-content:center;margin-bottom:8px;"><canvas id="p01-radar" width="420" height="340"></canvas></div><div id="p01-legend-list"></div></div>
+            <div class="twocol">
+              <div class="gc"><div class="gc-title">Land Use Composition</div><div id="p01-lu"></div></div>
+              <div class="gc"><div class="gc-title">Key Indicators</div><div id="p01-kpi"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="gal-panel" id="p02">
+          <div id="p02-nodata" class="no-data"><div class="no-data-icon">2</div><div class="no-data-title">No grid selected</div><div class="no-data-sub">Select a grid to view its congestion time-period pattern.</div></div>
+          <div id="p02-content" style="display:none;">
+            <div class="gc"><div class="gc-title">Congestion Type by Day &amp; Time Period</div><div id="p02-hm-wd" style="margin-bottom:14px;"></div><div id="p02-hm-we"></div></div>
+            <div id="p02-sumrow" class="threecol" style="margin-top:14px;grid-template-columns:repeat(4,1fr);"></div>
+            <div id="p02-insight" class="gc" style="margin-top:14px;font-size:12px;color:var(--ac2);line-height:1.65;"></div>
+          </div>
+        </div>
+
+        <div class="gal-panel" id="p03">
+          <div id="p03-nodata" class="no-data"><div class="no-data-icon">3</div><div class="no-data-title">No AI diagnosis yet</div><div class="no-data-sub">Select a grid on the map to trigger AI diagnosis.</div></div>
+          <div id="p03-content" style="display:none;">
+            <div class="gc"><div class="gc-title">Diagnosis</div><div id="p03-diag" style="font-size:13px;color:var(--tx);line-height:1.7;"></div></div>
+            <div class="twocol" style="margin-top:14px;">
+              <div class="gc"><div class="gc-title">Weekday Pattern</div><div id="p03-wd" style="font-size:12px;color:var(--mu);line-height:1.6;"></div></div>
+              <div class="gc"><div class="gc-title">Weekend Pattern</div><div id="p03-we" style="font-size:12px;color:var(--mu);line-height:1.6;"></div></div>
+            </div>
+            <div class="gc" style="margin-top:14px;"><div class="gc-title">Problem Logic</div><div id="p03-logic" style="font-size:12.5px;color:var(--tx);line-height:1.7;"></div></div>
+            <div class="gc" style="margin-top:14px;"><div class="gc-title">Recommended Strategies</div><div id="p03-strats" style="margin-top:4px;"></div></div>
+            <div id="p03-summary" class="sum-q" style="margin-top:14px;"></div>
+          </div>
+        </div>
+
+        <div class="gal-panel" id="p04">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;" id="p04-grid"></div>
+        </div>
+
+        <div class="gal-panel" id="p05">
+          <div id="p05-nodata" class="no-data"><div class="no-data-icon">5</div><div class="no-data-title">No street image selected</div><div class="no-data-sub">Select a grid and click a street-view point on the map to inspect the scene.</div></div>
+          <div id="p05-content" style="display:none;">
+            <div class="twocol">
+              <div class="gc"><div class="gc-title">Scene Metadata</div><div id="p05-meta"></div></div>
+              <div class="gc"><div class="gc-title">Scene Summary</div><div id="p05-scene" style="font-size:12px;color:var(--mu);line-height:1.65;font-style:italic;"></div></div>
+            </div>
+            <div id="p05-prompt-wrap" class="gc" style="margin-top:14px;display:none;">
+              <div class="gc-title">Generated Image Prompt</div>
+              <div style="margin-bottom:6px;"><div class="lbl">Visual Strategies</div><div id="p05-vs" class="val sm"></div></div>
+              <div style="margin-bottom:6px;"><div class="lbl">Design Changes</div><div id="p05-dc" class="val sm"></div></div>
+              <div style="margin-bottom:6px;"><div class="lbl">Image Generation Prompt</div><div id="p05-ptext" class="pbox"></div></div>
+              <div><div class="lbl">Negative Prompt</div><div id="p05-neg" class="pbox"></div></div>
+            </div>
+          </div>
+        </div>
+<div class="gal-panel" id="p06">
+  <div id="p06-nodata" class="no-data">
+    <div class="no-data-icon">6</div>
+    <div class="no-data-title">No image generation task</div>
+    <div class="no-data-sub">
+      Select a grid and click a Mapillary point on the map. Then use this module to analyse the scene, generate a prompt, and create an after image.
+    </div>
+  </div>
+
+  <div id="p06-content" style="display:none;">
+
+    <div class="gc">
+      <div class="gc-title">Selected Image</div>
+      <div style="font-size:10px;color:var(--mu);margin-bottom:10px;padding:6px 10px;background:rgba(141,183,255,0.06);border:1px solid rgba(141,183,255,0.18);border-radius:6px;line-height:1.5;">
+        <strong style="color:var(--ac2);">Processing Layer</strong> — The image below is fetched by the backend only when you click <em>Analyse Scene</em>. The Mapillary Viewer above is preview-only and does not trigger any backend calls.
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start;">
+        <div>
+          <div style="font-size:11px;color:var(--mu);margin-bottom:8px;">Before · Mapillary Street View (fetched on Analyse)</div>
+          <img id="p06-before-img" src="" alt="Before" style="width:100%;max-height:280px;object-fit:cover;border-radius:10px;border:1px solid var(--bd);background:rgba(255,255,255,0.04);"/>
+        </div>
+        <div>
+          <div class="lbl">Image Metadata</div>
+          <div id="p06-meta" class="pbox">No image selected.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="gc">
+      <div class="gc-title">Controls</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <button class="btn btn-ac" type="button" id="p06-analyse-btn" disabled>Analyse Scene</button>
+        <button class="btn" type="button" id="p06-build-btn" disabled>Build Prompt</button>
+        <button class="btn" type="button" id="p06-generate-btn" disabled>Generate After Image</button>
+      </div>
+      <div id="p06-status" class="sb">Select a Mapillary image first.</div>
+    </div>
+
+    <div class="gc">
+      <div class="gc-title">AI Scene Understanding</div>
+      <div id="p06-scene" class="pbox">Not generated yet.</div>
+    </div>
+
+    <div class="gc">
+      <div class="gc-title">Strategy-conditioned Design Changes</div>
+      <div id="p06-design" class="pbox">Not generated yet.</div>
+    </div>
+
+    <div class="gc">
+      <button type="button" onclick="toggleP06Prompt()" style="width:100%;display:flex;align-items:center;justify-content:space-between;background:none;border:none;cursor:pointer;padding:0;margin-bottom:0;">
+        <div class="gc-title" style="margin-bottom:0;border-bottom:none;">Full Image Prompt</div>
+        <span id="p06-prompt-arrow" style="font-size:11px;color:var(--mu);transition:transform .2s;">▼</span>
+      </button>
+      <div id="p06-prompt-wrap" style="display:none;margin-top:10px;border-top:1px solid rgba(255,255,255,0.09);padding-top:10px;">
+        <textarea id="p06-prompt" style="width:100%;min-height:180px;background:rgba(255,255,255,0.04);border:1px solid var(--bd);border-radius:8px;padding:12px;color:var(--tx);font-size:9.5px;line-height:1.6;font-family:'Calibri','Candara','Segoe UI',sans-serif;resize:vertical;">Not generated yet.</textarea>
+      </div>
+    </div>
+
+    <div class="gc">
+      <div class="gc-title">Before / After Comparison</div>
+      <div id="p06-ba-empty" class="sb">Generate the after image to enable comparison.</div>
+      <div id="p06-ba-wrap" style="display:none;">
+        <div class="ba-compare" id="p06-ba-compare" style="aspect-ratio:16/9;height:auto;max-height:520px;">
+          <img id="p06-ba-before" src="" alt="Before" style="object-fit:contain;background:#08101e;"/>
+          <div class="ba-after-wrap" id="p06-ba-after-wrap">
+            <img id="p06-ba-after" class="ba-after-img" src="" alt="After" style="object-fit:contain;background:#08101e;"/>
+          </div>
+          <div class="ba-overlay-top">
+            <div class="ba-chip">After — AI Generated</div>
+            <div class="ba-chip">Before — Street View</div>
+          </div>
+          <div class="ba-slider-line" id="p06-ba-slider">
+            <button class="ba-handle" id="p06-ba-handle" type="button">◀ ▶</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
+          <button class="btn" type="button" onclick="downloadP06Image('before')" style="gap:7px;">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 2v8m0 0l-3-3m3 3l3-3M2 12h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Save Before
+          </button>
+          <button class="btn btn-ac" type="button" onclick="downloadP06Image('after')" style="gap:7px;">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 2v8m0 0l-3-3m3 3l3-3M2 12h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Save After
+          </button>
+          <button class="btn" type="button" onclick="downloadP06BothImages()" style="gap:7px;">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 2v8m0 0l-3-3m3 3l3-3M2 12h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Save Both
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+        <div class="gal-panel" id="p07">
+  <div class="gc">
+    <div class="gc-title">Shared Mobility Priority Analysis</div>
+    <div id="p07-content" style="font-size:12.5px;color:var(--mu);line-height:1.7;">
+      <p style="color:var(--mu);">Select a grid to see its shared mobility assessment.</p>
+    </div>
+  </div>
+
+  <div class="gc" style="margin-top:14px;">
+    <div class="gc-title">Priority Signals</div>
+    <div id="p07-signals" style="font-size:12px;color:var(--mu);line-height:1.7;">
+      <p style="color:var(--mu);">Select a grid to load shared mobility trigger signals.</p>
+    </div>
+  </div>
+</div>
+        <div class="gal-panel" id="p08">
+          <div class="gc"><div class="gc-title">Real-time Traffic Integration — Future Potential</div>
+            <div style="font-size:12.5px;color:var(--mu);line-height:1.8;">Connecting live traffic feeds would transform static historical diagnosis into continuous situational awareness. Congestion indicators could update every 5–15 minutes, the radar chart would refresh dynamically, and AI re-diagnosis would trigger automatically when current state deviates significantly from the historical baseline. Proactive alerts would surface anomalous grids without manual inspection.<br><br>Compatible sources: Google Maps Platform · HERE · TomTom · local traffic cameras.</div>
+          </div>
+          <div class="twocol" style="margin-top:14px;">
+            <div class="gc"><div class="gc-title">Current Limitation</div><div style="font-size:12px;color:var(--mu);line-height:1.7;">All indicators derive from historical aggregated datasets. AI diagnosis reflects average past conditions, not the current moment. No alert mechanism exists — users must manually inspect each grid.</div></div>
+            <div class="gc"><div class="gc-title">With Real-time Data</div><div style="font-size:12px;color:var(--ac2);line-height:1.7;">Congestion index updated live · Radar chart refreshes dynamically · AI re-diagnosis triggered on deviation · Proactive anomaly alerts · Time-series trend analysis · Automated escalation of strategy priority.</div></div>
+          </div>
+        </div>
+
+        <div class="gal-panel" id="p09">
+          <div class="gc"><div class="gc-title">Government Planning Data Integration — Future Potential</div>
+            <div style="font-size:12.5px;color:var(--mu);line-height:1.8;">Connecting planning department databases would enable the platform to contextualise AI recommendations within existing policy commitments — avoiding redundant proposals and tracking whether interventions are achieving measurable impact.<br><br>Relevant sources: Sở GTVT (Transport Dept) · Sở Quy hoạch &amp; Kiến trúc (Planning Dept) · HCMC Metro Corporation.</div>
+          </div>
+          <div class="threecol" style="margin-top:14px;">
+            <div class="gc"><div class="gc-title" style="color:var(--ac2);">Transport Department</div><div style="font-size:11.5px;color:var(--mu);line-height:1.65;">Live congestion vs planned road works · Motorcycle lane compliance · Bus frequency vs demand pressure alerts.</div></div>
+            <div class="gc"><div class="gc-title" style="color:#86efac;">Planning Department</div><div style="font-size:11.5px;color:var(--mu);line-height:1.65;">Project overlay on grid indicators · Post-intervention tracking · Land use change impact modelling.</div></div>
+            <div class="gc"><div class="gc-title" style="color:#fde68a;">Transit Authority</div><div style="font-size:11.5px;color:var(--mu);line-height:1.65;">Transit supply gap by grid · Route performance vs demand z-score · Metro catchment mobility assessment.</div></div>
+          </div>
+        </div>
+
+        <div class="gal-panel" id="p10">
+          <div class="gc"><div class="gc-title">Advanced Analytical Capabilities — Future Potential</div>
+            <div style="font-size:12.5px;color:var(--mu);line-height:1.8;">Three deeper capabilities that transform the platform from a diagnostic tool into a full decision-support and evaluation system.</div>
+          </div>
+          <div class="threecol" style="margin-top:14px;">
+            <div class="gc"><div class="gc-title" style="color:var(--teal);">① Counterfactual Simulator</div><div style="font-size:11.5px;color:var(--mu);line-height:1.65;">Planners manually adjust indicator values to model hypothetical interventions. AI re-runs strategy selection in real time — enabling evidence-based scheme comparison before commitment.</div></div>
+            <div class="gc"><div class="gc-title" style="color:var(--red);">② Cross-grid Propagation</div><div style="font-size:11.5px;color:var(--mu);line-height:1.65;">Identifies upstream congestion sources and downstream grids affected by interventions — enabling system-level strategy rather than isolated single-grid fixes.</div></div>
+            <div class="gc"><div class="gc-title" style="color:var(--purple);">③ Street Scene Tracking</div><div style="font-size:11.5px;color:var(--mu);line-height:1.65;">Compares Mapillary images of the same location over time using AI vision — automatically detecting physical changes that correspond to recommended strategies.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="view" id="view-ba">
+  <div class="ba-layout">
+    <aside style="background:var(--panel);border:1px solid var(--bd);border-radius:var(--r);backdrop-filter:blur(14px);padding:18px;display:flex;flex-direction:column;gap:14px;overflow:hidden;">
+      <div style="flex-shrink:0;">
+        <div class="ba-kicker">Before / After</div>
+        <div class="ba-stitle">Visual Comparison</div>
+        <div class="ba-sdesc">Each case pairs a Mapillary street-view photo with an AI-generated image showing the mobility improvement after applying recommended strategies. Drag the slider to reveal.</div>
+      </div>
+      <div class="ba-list" id="ba-list"></div>
+    </aside>
+    <div class="ba-viewer">
+      <div class="ba-vhdr">
+        <div style="flex:1;min-width:0;">
+          <div class="ba-vtitle" id="ba-vtitle">Case 01</div>
+          <div class="ba-vsub" id="ba-vsub"></div>
+        </div>
+        <div class="ba-vstatus" id="ba-vstatus">Drag to compare</div>
+      </div>
+      <div class="ba-compare-wrap">
+        <div style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;">
+          <div class="ba-compare" id="ba-compare">
+            <img id="ba-before" src="assets/case_01_before.png" alt="Before"/>
+            <div class="ba-after-wrap" id="ba-after-wrap">
+              <img id="ba-after" class="ba-after-img" src="assets/case_01_after.png" alt="After"/>
+            </div>
+            <div class="ba-overlay-top">
+              <div class="ba-chip">After — AI Generated</div>
+              <div class="ba-chip">Before — Street View</div>
+            </div>
+            <div class="ba-slider-line" id="ba-slider">
+              <button class="ba-handle" id="ba-handle" type="button" aria-label="Drag to compare">◀ ▶</button>
+            </div>
+          </div>
+          <div class="ba-footer">
+            <div class="ba-pills" id="ba-pills"></div>
+            <div class="ba-note">Drag the divider to reveal the AI-generated scene.</div>
+          </div>
+          <div class="ba-prompt-card">
+            <button type="button" onclick="toggleBaPrompt()" style="width:100%;display:flex;align-items:center;justify-content:space-between;background:none;border:none;cursor:pointer;padding:0;">
+              <div class="ba-prompt-title" style="margin-bottom:0;">Prompt</div>
+              <span id="ba-prompt-arrow" style="font-size:11px;color:var(--mu);transition:transform .2s;">▼</span>
+            </button>
+            <div id="ba-prompt-wrap" style="display:none;margin-top:10px;">
+              <div class="ba-prompt-box" id="ba-prompt"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+<script src="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.js"></script>
+<script>
+const VIEWS=['map','gallery','ba'];
+function switchView(n){
+  VIEWS.forEach(v=>document.getElementById('view-'+v).classList.toggle('active',v===n));
+  document.querySelectorAll('.nav-tab').forEach((t,i)=>t.classList.toggle('active',VIEWS[i]===n));
+  if(n==='map')setTimeout(()=>map&&map.invalidateSize(),120);
+  if(n==='gallery')renderAllGalleryPanels();
+}
+
+const PANEL_META={
+  p01:{title:'01 · Grid Detail',desc:'Urban indicator profile and land use composition for the selected grid'},
+  p02:{title:'02 · Congestion Pattern',desc:'Time-period heatmap of congestion types — weekday and weekend'},
+  p03:{title:'03 · AI Diagnosis',desc:'Mobility diagnosis, problem logic, and recommended strategies from Gemini 2.5 Flash'},
+  p04:{title:'04 · Strategy Library',desc:'Full index of all 4 strategy families and 16 sub-strategies'},
+  p05:{title:'05 · Street View & Prompt',desc:'Selected street scene metadata and AI-generated image prompt'},
+  p06:{title:'06 · AI Image Pipeline',desc:'From Mapillary image → AI understanding → strategy-driven prompt → generated result'},
+  p07:{title:'07 · Shared Mobility',desc:'Priority analysis for shared e-motorcycle hub deployment'},
+  p08:{title:'08 · Real-time Data',desc:'Future potential: live traffic feed integration'},
+  p09:{title:'09 · Gov Planning',desc:'Future potential: government planning data integration'},
+  p10:{title:'10 · Advanced Analytics',desc:'Future potential: counterfactual simulator, cross-grid propagation, scene tracking'},
+
+};
+
+function showPanel(el,pid){
+  document.querySelectorAll('.gitem').forEach(i=>i.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.gal-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById(pid).classList.add('active');
+  const m=PANEL_META[pid];
+  document.getElementById('g-title').textContent=m.title;
+  document.getElementById('g-desc').textContent=m.desc;
+  if(curGrid) document.getElementById('g-grid-ref').textContent=`Grid #${curGrid.properties.id}`;
+}
+
+const sdot=document.getElementById('sdot'),stxt=document.getElementById('stxt'),aiBadge=document.getElementById('ai-badge');
+function setStatus(msg,type='normal'){
+  stxt.textContent=msg;
+  sdot.className='sdot';
+  if(type==='loading') sdot.classList.add('loading');
+  if(type==='error') sdot.classList.add('error');
+}
+
+const API_BASE="http://127.0.0.1:8000";
+const MAPILLARY_TOKEN="MLY|25832260446429053|f248da43d32da93ed9936e7b0c2a9535";
+const CLUSTER_NAME_MAP={0:"Walkable Low-Density",1:"Motorcycle-Dependent Transitional",2:"Low-Activity Peripheral",3:"High-Accessibility Urban Core",4:"Hyper-Dense Underserved"};
+const CLUSTER_COLOR_MAP={0:"#4ade80",1:"#60a5fa",2:"#fb923c",3:"#f87171",4:"#c084fc"};
+const FILES={congestion:"grid_500m_daytype_3hour_top1_3_with_congestion_reason.geojson",landuseGrid:"HCMC_grid_500_scaled.geojson",busStops:"Bus_Stop.geojson",streetPoints:"points_time_processed.csv"};
+const RF=[
+  {key:"pop_est_grid_scaled",label:"Population\nIntensity"},
+  {key:"CI_final_mean_scaled",label:"Congestion\nLevel"},
+  {key:"n_motorcycle_scaled",label:"Motorcycle\nUsage"},
+  {key:"share_motorcycle_all_scaled",label:"Motorcycle\nDependence"},
+  {key:"acc30_500m_mean_scaled",label:"Transit\nAccessibility"},
+  {key:"walk_mean_500m_scaled",label:"Local\nWalkability"},
+  {key:"seat_sum_avg_scaled",label:"Transit\nSupply"}
+];
+
+function drawRadar(cid,props,W,H){
+  const cv=document.getElementById(cid);if(!cv)return;
+  if(W)cv.width=W;if(H)cv.height=H;
+  const c=cv.getContext('2d'),n=RF.length,CW=cv.width,CH=cv.height;
+  const cx=CW/2,cy=CH/2+4,R=Math.min(CW,CH)*0.30;
+  c.clearRect(0,0,CW,CH);
+  function fr(v){return Math.max(0,Math.min(1,(v+3)/6));}
+  function ag(i){return Math.PI*2*i/n-Math.PI/2;}
+  function pt(i,f){return[cx+R*f*Math.cos(ag(i)),cy+R*f*Math.sin(ag(i))];}
+  const zF=fr(0);
+  [-3,-2,-1,0,1,2,3].forEach(v=>{
+    const f=fr(v);if(f<=0)return;const iz=v===0;
+    c.beginPath();
+    for(let i=0;i<n;i++){const[x,y]=pt(i,f);i===0?c.moveTo(x,y):c.lineTo(x,y);}
+    c.closePath();c.strokeStyle=iz?'rgba(141,183,255,0.55)':'rgba(255,255,255,0.09)';c.lineWidth=iz?1.4:.6;
+    if(iz)c.setLineDash([4,3]);c.stroke();c.setLineDash([]);
+    if(iz){const[lx,ly]=pt(0,f);c.font='8px sans-serif';c.fillStyle='#8db7ff';c.textAlign='left';c.textBaseline='middle';c.fillText('0',lx+4,ly-5);}
+  });
+  for(let i=0;i<n;i++){const[x,y]=pt(i,1);c.beginPath();c.moveTo(cx,cy);c.lineTo(x,y);c.strokeStyle='rgba(255,255,255,0.1)';c.lineWidth=.6;c.stroke();}
+  c.beginPath();c.arc(cx,cy,2,0,Math.PI*2);c.fillStyle='rgba(255,255,255,0.18)';c.fill();
+  const vals=RF.map(f=>{const v=props[f.key];return(v===null||v===undefined||v==='')?null:Number(v);});
+  const avail=vals.map(v=>v!==null);
+  const pts=RF.map((f,i)=>avail[i]?pt(i,fr(vals[i])):null);
+  const ap=pts.filter(p=>p!==null);
+  if(ap.length>=2){
+    c.beginPath();c.moveTo(ap[0][0],ap[0][1]);for(let k=1;k<ap.length;k++)c.lineTo(ap[k][0],ap[k][1]);
+    c.closePath();c.fillStyle='rgba(141,183,255,0.11)';c.fill();c.strokeStyle='#8db7ff';c.lineWidth=1.7;c.stroke();
+  }
+  vals.forEach((v,i)=>{
+    if(!avail[i]){const[x,y]=pt(i,zF);c.beginPath();c.arc(x,y,2.5,0,Math.PI*2);c.fillStyle='rgba(255,255,255,0.18)';c.fill();}
+    else{const[x,y]=pts[i];c.beginPath();c.arc(x,y,3.5,0,Math.PI*2);c.fillStyle='#8db7ff';c.fill();c.strokeStyle='rgba(12,14,20,0.7)';c.lineWidth=1.2;c.stroke();}
+  });
+  RF.forEach((f,i)=>{
+    const[lx,ly]=pt(i,1.3);const ls=f.label.split('\n');
+    c.font='9px sans-serif';c.textAlign='center';c.textBaseline='middle';
+    c.fillStyle=avail[i]?'rgba(240,244,248,0.82)':'rgba(255,255,255,0.22)';
+    const lh=11,sy=ly-(ls.length-1)*lh/2;ls.forEach((l,j)=>c.fillText(l,lx,sy+j*lh));
+  });
+}
+
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;");}
+function toMin(t){if(!t||typeof t!=="string")return Number.MAX_SAFE_INTEGER;const[h,m]=t.split(":").map(Number);return(isNaN(h)||isNaN(m))?Number.MAX_SAFE_INTEGER:h*60+m;}
+function luName(v){const m={education:"Education",green:"Green",industrial:"Industrial",infrastructure:"Infrastructure",mix_use:"Mixed Use",others:"Others",public_use:"Public Use",residential:"Residential",transportation:"Transportation",water:"Water"};return m[v]||v||"N/A";}
+
+function renderP01(props){
+  document.getElementById('p01-nodata').style.display='none';
+  document.getElementById('p01-content').style.display='block';
+  setTimeout(()=>drawRadar('p01-radar',props,420,340),50);
+  const legEl=document.getElementById('p01-legend-list');
+  legEl.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:6px;">
+    ${RF.map(f=>{
+      const v=props[f.key];const val=(v===null||v===undefined||v==='')?null:Number(v);const pos=val!==null&&val>=0;
+      return `<div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--mu);">
+        <div style="width:7px;height:7px;border-radius:50%;background:${val===null?'rgba(255,255,255,0.2)':'#8db7ff'};flex-shrink:0;"></div>
+        ${f.label.replace('\n',' ')}
+        <span style="font-family:var(--mono);font-size:10px;color:${val===null?'var(--mu)':pos?'#4ade80':'#f87171'}">${val===null?'n/a':(val>=0?'+':'')+val.toFixed(2)}</span>
+      </div>`;
+    }).join('')}
+  </div>`;
+  const luFields=[["lu_residential","Residential"],["lu_mix_use","Mixed Use"],["lu_public_use","Public Use"],["lu_education","Education"],["lu_industrial","Industrial"],["lu_transportation","Transportation"],["lu_infrastructure","Infrastructure"],["lu_green","Green"],["lu_water","Water"],["lu_others","Others"]];
+  const ratios=luFields.map(([k,l])=>({label:l,v:Number(props[k]??0)})).sort((a,b)=>b.v-a.v);
+  const mx=Math.max(...ratios.map(r=>r.v),0.0001);
+  document.getElementById('p01-lu').innerHTML=ratios.map(r=>`
+    <div style="margin-bottom:7px;">
+      <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px;"><span style="color:var(--tx);">${esc(r.label)}</span><span style="font-family:var(--mono);font-size:10px;color:var(--mu);">${(r.v*100).toFixed(1)}%</span></div>
+      <div style="background:rgba(255,255,255,0.07);border-radius:99px;height:5px;overflow:hidden;"><div style="width:${Math.max((r.v/mx)*100,r.v>0?3:0)}%;height:5px;background:rgba(141,183,255,0.5);border-radius:99px;"></div></div>
+    </div>`).join('');
+  const cluster_code=props.cluster_30min;
+  const col=CLUSTER_COLOR_MAP[cluster_code]||'#8fa3ba';
+  document.getElementById('p01-kpi').innerHTML=`
+    <div style="margin-bottom:10px;"><div style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:10px;font-weight:600;border:1px solid ${col}40;background:${col}18;color:${col}"><div style="width:5px;height:5px;border-radius:50%;background:${col};flex-shrink:0;"></div>${esc(props.cluster_name||'Unknown')}</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      ${[['Dominant Land Use',luName(props.dominant_lu)],['Cluster Code',props.cluster_30min??'N/A'],['Street-view Pts',curSP.length],['Bus Stops',curBS.length]].map(([l,v])=>`<div style="background:rgba(255,255,255,0.05);border-radius:7px;padding:9px 11px;"><div style="font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin-bottom:3px;">${l}</div><div style="font-size:14px;font-weight:600;color:var(--tx);">${esc(String(v))}</div></div>`).join('')}
+    </div>`;
+}
+
+function renderP02(props){
+  document.getElementById('p02-nodata').style.display='none';
+  document.getElementById('p02-content').style.display='block';
+  const records=Array.isArray(props.congestion_records)?props.congestion_records:[];
+  const wd=records.filter(r=>String(r.day_type).toLowerCase().includes('week')&&!String(r.day_type).toLowerCase().includes('end'));
+  const we=records.filter(r=>String(r.day_type).toLowerCase().includes('end'));
+
+  // slots: [data key (time_3hour_str value), display label]
+  // Data uses mid-point of each 3h window: 05=06-09, 08=09-12, 11=12-15, 14=15-18, 17=18-21, 20=21-00
+  const slotDefs=[
+    ['05:00','05–08'],['08:00','08–11'],['11:00','11–14'],
+    ['14:00','14–17'],['17:00','17–20'],['20:00','20–23']
+  ];
+
+  function normaliseKey(raw){
+    if(!raw||typeof raw!=='string') return raw;
+    // "06:00-09:00" → "06:00"  |  "06:00" → "06:00"  |  "6" → "06:00"
+    const part = raw.split('-')[0].trim();
+    if(/^\d{1,2}$/.test(part)) return part.padStart(2,'0')+':00';
+    return part;
+  }
+
+  function heatmapHtml(recs,label){
+    if(!recs.length)return`<div style="font-size:12px;color:var(--mu);margin-top:6px;">No ${label} data available.</div>`;
+    const bySlot={};
+    recs.forEach(r=>{
+      const k=normaliseKey(r.time_3hour_str);
+      if(!bySlot[k])bySlot[k]=[];
+      bySlot[k].push(r.congestion_type);
+    });
+
+    let h=`<div style="font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);margin:10px 0 8px;">${label}</div>`;
+    h+=`<div style="display:grid;grid-template-columns:repeat(${slotDefs.length},1fr);gap:6px;">`;
+    h+=slotDefs.map(([key,lbl])=>{
+      const types=bySlot[key]||[];
+      if(!types.length) return`<div style="border:1px solid var(--bd);border-radius:8px;padding:10px 6px;text-align:center;">
+        <div style="font-size:10px;color:var(--mu);margin-bottom:5px;">${lbl}</div>
+        <div style="font-size:11px;color:rgba(255,255,255,0.2);">—</div>
+      </div>`;
+      // Show all types for this slot (usually 1, occasionally 2-3)
+      const chips=types.map(t=>{
+        const cls=t.toLowerCase().includes('mismatch')?'mismatch':t.toLowerCase().includes('demand')?'demand':t.toLowerCase().includes('supply')?'supply':'moderate';
+        const color={'mismatch':'var(--purple)','demand':'var(--amber)','supply':'var(--red)','moderate':'var(--teal)'}[cls];
+        const short={'mismatch':'Mismatch','demand':'Demand','supply':'Supply','moderate':'Moderate'}[cls];
+        return`<div style="font-size:10px;font-weight:600;color:${color};line-height:1.3;">${short}</div>`;
+      }).join('');
+      const cls=types[0].toLowerCase().includes('mismatch')?'mismatch':types[0].toLowerCase().includes('demand')?'demand':types[0].toLowerCase().includes('supply')?'supply':'moderate';
+      const bg={'mismatch':'rgba(192,132,252,0.08)','demand':'rgba(251,191,36,0.08)','supply':'rgba(248,113,113,0.08)','moderate':'rgba(45,212,191,0.08)'}[cls];
+      const border={'mismatch':'rgba(192,132,252,0.3)','demand':'rgba(251,191,36,0.3)','supply':'rgba(248,113,113,0.3)','moderate':'rgba(45,212,191,0.3)'}[cls];
+      return`<div style="border:1px solid ${border};border-radius:8px;padding:10px 6px;text-align:center;background:${bg};">
+        <div style="font-size:10px;color:var(--mu);margin-bottom:6px;">${lbl}</div>
+        ${chips}
+      </div>`;
+    }).join('');
+    h+=`</div>`;
+    return h;
+  }
+  document.getElementById('p02-hm-wd').innerHTML=heatmapHtml(wd,'Weekday');
+  document.getElementById('p02-hm-we').innerHTML=heatmapHtml(we,'Weekend');
+  const count={demand:0,mismatch:0,supply:0,moderate:0};
+  records.forEach(r=>{const t=r.congestion_type.toLowerCase();if(t.includes('mismatch'))count.mismatch++;else if(t.includes('demand'))count.demand++;else if(t.includes('supply'))count.supply++;else count.moderate++;});
+  document.getElementById('p02-sumrow').innerHTML=
+    `<div class="stile demand"><div class="stnum">${count.demand}</div><div class="stlbl">Demand Pressure</div><div class="stdesc">Travel demand exceeds road capacity</div></div>
+     <div class="stile mismatch"><div class="stnum">${count.mismatch}</div><div class="stlbl">Severe Mismatch</div><div class="stdesc">High demand + insufficient supply</div></div>
+     <div class="stile supply"><div class="stnum">${count.supply}</div><div class="stlbl">Supply Shortage</div><div class="stdesc">Infrastructure bottleneck</div></div>
+     <div class="stile moderate"><div class="stnum">${count.moderate}</div><div class="stlbl">Moderate Pressure</div><div class="stdesc">Localised improvement may suffice</div></div>`;
+  document.getElementById('p02-insight').innerHTML=`<strong style="color:var(--ac2);">Pattern insight:</strong> ${records.length} congestion records across all time slots. ${wd.length} weekday records, ${we.length} weekend records. Severe mismatch events indicate structural demand-supply gaps that require simultaneous supply and infrastructure intervention.`;
+}
+
+function renderP03(aiResult){
+  if(!aiResult||!aiResult.diagnosis){
+    document.getElementById('p03-nodata').style.display='flex';
+    document.getElementById('p03-content').style.display='none';
+    return;
+  }
+  document.getElementById('p03-nodata').style.display='none';
+  document.getElementById('p03-content').style.display='block';
+  document.getElementById('p03-diag').textContent=aiResult.diagnosis||'';
+  document.getElementById('p03-wd').textContent=aiResult.weekday_pattern||'';
+  document.getElementById('p03-we').textContent=aiResult.weekend_pattern||'';
+  document.getElementById('p03-logic').textContent=aiResult.problem_logic||'';
+  const fc={'Bus/Metro Operation':'sc-bus','Walkability & Station Access':'sc-walk','First/Last Mile Connection':'sc-first','Traffic Management':'sc-traffic'};
+  const strats=Array.isArray(aiResult.recommended_strategies)?aiResult.recommended_strategies:[];
+  document.getElementById('p03-strats').innerHTML=strats.map(s=>`
+    <div class="sc ${fc[s.family]||'sc-bus'}">
+      <div class="sc-fam">${esc(s.family||'')}</div>
+      <div class="sc-name">${esc(s.strategy||'')}</div>
+      <div class="sc-reason">${esc(s.reason||'')}</div>
+      <div class="sc-foot"><span class="pri ${s.priority==='short-term'?'pshort':'pmed'}">${esc(s.priority||'')}</span></div>
+    </div>`).join('');
+  document.getElementById('p03-summary').textContent=aiResult.summary||'';
+}
+
+function renderP04(){
+  const stratLib=[
+    {family:'Bus/Metro Operation',cls:'fam-bus',icon:'B',goal:'Improve transit reliability, capacity, and coordination on overloaded corridors',items:[{n:'01',name:'Increase Service Frequency',desc:'More departures during peak periods',tags:['Low Transit Supply','High Population']},{n:'02',name:'Bus Priority Infrastructure',desc:'Dedicated lanes and signal priority',tags:['High Congestion']},{n:'03',name:'Dynamic Bus/Metro Dispatch',desc:'Real-time scheduling for variable demand',tags:['Time-varying Congestion']},{n:'04',name:'Bus–Metro Coordination',desc:'Feeder integration and timetable alignment',tags:['Low Transit Accessibility']}]},
+    {family:'Walkability & Station Access',cls:'fam-walk',icon:'W',goal:'Improve pedestrian safety, comfort, and last-step reachability to transit',items:[{n:'05',name:'Pedestrian Street Improvement',desc:'Sidewalk upgrades, shade, obstacle removal',tags:['Low Walkability']},{n:'06',name:'Safe Street Crossings',desc:'Signalised crossings and traffic calming',tags:['High Motorcycle Usage']},{n:'07',name:'Station-area Pedestrian Design',desc:'Legible walking routes to transit stops',tags:['High Accessibility','Low Walkability']},{n:'08',name:'Accessibility Improvements',desc:'Ramps and barrier-free design',tags:['Public Use','Education Land']}]},
+    {family:'First/Last Mile Connection',cls:'fam-first',icon:'F',goal:'Replace unstructured motorcycle dependence with organised feeder mobility',items:[{n:'09',name:'Shared Electric Motorcycles',desc:'Shared e-moto fleet with drop-off zones',tags:['High Motorcycle Dependence']},{n:'10',name:'Micro-mobility Hubs',desc:'Organised docking and charging near transit',tags:['High Dependence']},{n:'11',name:'Electrification of Mobility',desc:'Incentives to shift to electric two-wheelers',tags:['High Motorcycle Usage']},{n:'12',name:'Integrated Mobility Systems',desc:'Unified app, ticketing, and coordination',tags:['Fragmented Modal Mix']}]},
+    {family:'Traffic Management',cls:'fam-traffic',icon:'T',goal:'Reduce mixed-traffic conflict and manage bottlenecks',items:[{n:'13',name:'One-way Street Systems',desc:'Convert conflict-heavy streets to one-way',tags:['High Congestion']},{n:'14',name:'Motorcycle Lane Organisation',desc:'Dedicated lanes to manage dominant flow',tags:['High Motorcycle Usage']},{n:'15',name:'Intersection Management',desc:'Signal optimisation at key nodes',tags:['Peak-hour Bottleneck']},{n:'16',name:'Real-time Monitoring & Control',desc:'Adaptive signal and sensor systems',tags:['3+ Time Periods']}]}
+  ];
+  document.getElementById('p04-grid').innerHTML=stratLib.map(fam=>`
+    <div class="fam-card ${fam.cls}">
+      <div class="fhdr"><div class="ficon">${fam.icon}</div><div><div class="fname">${fam.family}</div><div class="fgoal">${fam.goal}</div></div></div>
+      <div class="flist">${fam.items.map(it=>`<div class="fitem"><div class="fnum">${it.n}</div><div><div class="finame">${it.name}</div><div class="fidesc">${it.desc}</div><div class="ftags">${it.tags.map(t=>`<span class="ftag">${t}</span>`).join('')}</div></div></div>`).join('')}</div>
+    </div>`).join('');
+}
+
+function renderP05(pt,promptRes){
+  if(!pt){
+    document.getElementById('p05-nodata').style.display='flex';
+    document.getElementById('p05-content').style.display='none';
+    return;
+  }
+  document.getElementById('p05-nodata').style.display='none';
+  document.getElementById('p05-content').style.display='block';
+  document.getElementById('p05-meta').innerHTML=`
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      ${[['Image ID',pt.image_id],['Captured',pt.time_local_dt||'N/A'],['Day Type',pt.day_type||'N/A'],['Time Period',pt.time_3hour_str||'N/A']].map(([l,v])=>`<div style="background:rgba(255,255,255,0.05);border-radius:7px;padding:8px 10px;"><div class="lbl">${l}</div><div class="val sm" style="font-family:var(--mono);font-size:11.5px;color:var(--tx);">${esc(String(v))}</div></div>`).join('')}
+    </div>`;
+  if(promptRes&&promptRes.scene_summary){
+    document.getElementById('p05-scene').textContent=promptRes.scene_summary;
+    document.getElementById('p05-prompt-wrap').style.display='block';
+    const vs=Array.isArray(promptRes.selected_visual_strategies)?promptRes.selected_visual_strategies:[];
+    const dc=Array.isArray(promptRes.design_changes)?promptRes.design_changes:[];
+    document.getElementById('p05-vs').innerHTML=vs.map(s=>`<div style="margin-bottom:3px;">• ${esc(s)}</div>`).join('')||'N/A';
+    document.getElementById('p05-dc').innerHTML=dc.map(s=>`<div style="margin-bottom:3px;">• ${esc(s)}</div>`).join('')||'N/A';
+    document.getElementById('p05-ptext').textContent=promptRes.image_generation_prompt||'';
+    document.getElementById('p05-neg').textContent=promptRes.negative_prompt||'';
+  }else{
+    document.getElementById('p05-scene').textContent='Generate an image prompt from the Map Analyser to see the scene summary and prompt output here.';
+    document.getElementById('p05-prompt-wrap').style.display='none';
+  }
+}
+function resetP06Module(){
+  p06SceneResult = null;
+  p06PromptResult = null;
+  p06GeneratedImageUrl = null;
+
+  document.getElementById('p06-nodata').style.display = selImage ? 'none' : 'flex';
+  document.getElementById('p06-content').style.display = selImage ? 'block' : 'none';
+
+  const analyseBtn = document.getElementById('p06-analyse-btn');
+  const buildBtn = document.getElementById('p06-build-btn');
+  const generateBtn = document.getElementById('p06-generate-btn');
+
+  if(!selImage){
+    document.getElementById('p06-status').textContent = 'Select a Mapillary image first.';
+    document.getElementById('p06-meta').textContent = 'No image selected.';
+    document.getElementById('p06-scene').textContent = 'Not generated yet.';
+    document.getElementById('p06-design').textContent = 'Not generated yet.';
+    document.getElementById('p06-prompt').value = 'Not generated yet.';
+    // PREVIEW LAYER: clear src — do NOT fetch from backend during preview
+    document.getElementById('p06-before-img').src = '';
+    if(analyseBtn) analyseBtn.disabled = true;
+    if(buildBtn) buildBtn.disabled = true;
+    if(generateBtn) generateBtn.disabled = true;
+    document.getElementById('p06-ba-empty').style.display = 'block';
+    document.getElementById('p06-ba-wrap').style.display = 'none';
+    return;
+  }
+
+  // Image selected: show metadata, but DO NOT fetch image yet.
+  // The backend image proxy is only called when user clicks "Analyse Scene".
+  document.getElementById('p06-before-img').src = '';
+  document.getElementById('p06-before-img').alt = 'Image will load when you click Analyse Scene';
+  document.getElementById('p06-meta').textContent =
+`Image ID: ${selImage.image_id}
+Captured: ${selImage.time_local_dt || 'N/A'}
+Day Type: ${selImage.day_type || 'N/A'}
+Time Period: ${selImage.time_3hour_str || 'N/A'}
+Grid ID: ${curGrid ? curGrid.properties.id : 'N/A'}`;
+
+  document.getElementById('p06-status').textContent = 'Ready. Click Analyse Scene to start the AI pipeline.';
+  document.getElementById('p06-scene').textContent = 'Not generated yet.';
+  document.getElementById('p06-design').textContent = 'Not generated yet.';
+  document.getElementById('p06-prompt').value = 'Not generated yet.';
+
+  // Analyse is enabled only if we have grid + AI diagnosis
+  if(analyseBtn) analyseBtn.disabled = !(selImage && curGrid && curAI);
+  if(buildBtn) buildBtn.disabled = true;
+  if(generateBtn) generateBtn.disabled = true;
+
+  document.getElementById('p06-ba-empty').style.display = 'block';
+  document.getElementById('p06-ba-wrap').style.display = 'none';
+}
+
+function renderP06Module(){
+  if(!selImage){
+    document.getElementById('p06-nodata').style.display = 'flex';
+    document.getElementById('p06-content').style.display = 'none';
+    return;
+  }
+
+  document.getElementById('p06-nodata').style.display = 'none';
+  document.getElementById('p06-content').style.display = 'block';
+
+  // Metadata always shown from selImage (no network call)
+  document.getElementById('p06-meta').textContent =
+`Image ID: ${selImage.image_id}
+Captured: ${selImage.time_local_dt || 'N/A'}
+Day Type: ${selImage.day_type || 'N/A'}
+Time Period: ${selImage.time_3hour_str || 'N/A'}
+Grid ID: ${curGrid ? curGrid.properties.id : 'N/A'}`;
+
+  // PROCESSING LAYER: only load before-img after scene analysis fires
+  // (p06SceneResult signals that Step 1 has been triggered and image was fetched)
+  if(p06SceneResult){
+    // before-img is set directly in runP06SceneAnalysis after canvas capture
+    document.getElementById('p06-scene').textContent = p06SceneResult.scene_understanding || 'No scene understanding returned.';
+    document.getElementById('p06-design').textContent = p06SceneResult.design_changes || 'No design changes returned.';
+    document.getElementById('p06-status').textContent = 'Scene analysis complete. Build the full prompt next.';
+    document.getElementById('p06-build-btn').disabled = false;
+  }
+
+  if(p06PromptResult){
+    document.getElementById('p06-prompt').value = p06PromptResult.full_prompt || p06PromptResult.final_prompt || 'No prompt returned.';
+    document.getElementById('p06-generate-btn').disabled = false;
+    document.getElementById('p06-status').textContent = 'Prompt ready. Generate the after image.';
+  }
+
+  if(p06GeneratedImageUrl){
+    document.getElementById('p06-ba-empty').style.display = 'none';
+    document.getElementById('p06-ba-wrap').style.display = 'block';
+    // before: use the base64 already set on p06-before-img (captured from viewer)
+    const beforeSrc = document.getElementById('p06-before-img').src;
+    document.getElementById('p06-ba-before').src = beforeSrc;
+    document.getElementById('p06-ba-after').src = p06GeneratedImageUrl;
+    updateP06Slider(50);
+    document.getElementById('p06-status').textContent = 'After image generated successfully.';
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// PROCESSING LAYER helper — only called when user triggers AI
+// Never called during Mapillary preview navigation
+// ─────────────────────────────────────────────────────────────
+function getProcessingLayerImageUrl(imageId){
+  return `${API_BASE}/api/mapillary-image/${encodeURIComponent(imageId)}`;
+}
+function renderP07(gridProfile, aiResult){
+  const el = document.getElementById('p07-content');
+  if(!el) return;
+
+  if(!gridProfile || !gridProfile.shared_mobility_assessment){
+    el.innerHTML = `<p style="color:var(--mu);">Select a grid to see its shared mobility assessment.</p>`;
+    return;
+  }
+
+  const sm = gridProfile.shared_mobility_assessment;
+  const aiText = aiResult && aiResult.shared_mobility ? aiResult.shared_mobility : null;
+
+  const levelColor =
+    sm.level === "High" ? "var(--red)" :
+    sm.level === "Medium" ? "var(--amber)" :
+    "var(--green)";
+
+  const actions = Array.isArray(sm.recommended_actions) ? sm.recommended_actions : [];
+  const reasons = Array.isArray(sm.reasons) ? sm.reasons : [];
+
+  el.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px;">
+      <div style="background:rgba(141,183,255,0.08);border:1px solid rgba(141,183,255,0.2);border-radius:var(--rs);padding:12px 14px;">
+        <div class="lbl">Need Shared Mobility</div>
+        <div style="font-size:22px;font-weight:600;color:${sm.need_shared_mobility ? 'var(--ac2)' : 'var(--mu)'};">
+          ${sm.need_shared_mobility ? 'Yes' : 'No'}
+        </div>
+        <div style="font-size:11px;color:var(--mu);">Rule-based assessment</div>
+      </div>
+
+      <div style="background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.2);border-radius:var(--rs);padding:12px 14px;">
+        <div class="lbl">Priority Level</div>
+        <div style="font-size:22px;font-weight:600;color:${levelColor};">${esc(sm.level || 'N/A')}</div>
+        <div style="font-size:11px;color:var(--mu);">Score: ${sm.score ?? 'N/A'}</div>
+      </div>
+
+      <div style="background:rgba(74,222,128,0.08);border:1px solid rgba(74,222,128,0.2);border-radius:var(--rs);padding:12px 14px;">
+        <div class="lbl">Primary Role</div>
+        <div style="font-size:18px;font-weight:600;color:var(--tx);">${esc(sm.primary_role || 'N/A')}</div>
+        <div style="font-size:11px;color:var(--mu);">Main expected function</div>
+      </div>
+    </div>
+
+    <div style="background:rgba(255,255,255,0.05);border:1px solid var(--bd);border-radius:var(--rs);padding:12px 14px;margin-bottom:12px;">
+      <div class="lbl">Assessment Summary</div>
+      <div style="font-size:12.5px;color:var(--tx);line-height:1.7;">${esc(sm.summary || '')}</div>
+    </div>
+
+    <div style="background:rgba(255,255,255,0.05);border:1px solid var(--bd);border-radius:var(--rs);padding:12px 14px;margin-bottom:12px;">
+      <div class="lbl">Why</div>
+      ${
+        reasons.length
+          ? reasons.map(r => `<div style="font-size:12px;color:var(--mu);line-height:1.7;margin-bottom:4px;">• ${esc(r)}</div>`).join('')
+          : `<div style="font-size:12px;color:var(--mu);line-height:1.7;">No specific reasons available.</div>`
+      }
+    </div>
+
+    <div style="background:rgba(255,255,255,0.05);border:1px solid var(--bd);border-radius:var(--rs);padding:12px 14px;">
+      <div class="lbl">Recommended Actions</div>
+      ${
+        actions.length
+          ? actions.map(a => `<div style="font-size:12px;color:var(--mu);line-height:1.7;margin-bottom:4px;">• ${esc(a)}</div>`).join('')
+          : `<div style="font-size:12px;color:var(--mu);line-height:1.7;">No immediate shared mobility deployment is recommended.</div>`
+      }
+    </div>
+
+    ${
+      aiText && aiText.ai_interpretation
+        ? `
+        <div style="background:rgba(141,183,255,0.06);border:1px solid rgba(141,183,255,0.18);border-radius:var(--rs);padding:12px 14px;margin-top:12px;">
+          <div class="lbl">AI Interpretation</div>
+          <div style="font-size:12px;color:var(--ac2);line-height:1.7;">${esc(aiText.ai_interpretation)}</div>
+          ${
+            aiText.implementation_note
+              ? `<div style="font-size:12px;color:var(--mu);line-height:1.7;margin-top:6px;">${esc(aiText.implementation_note)}</div>`
+              : ''
+          }
+        </div>
+        `
+        : ''
+    }
+  `;
+}
+function renderP07Signals(gridProfile, aiResult){
+  const el = document.getElementById('p07-signals');
+  if(!el) return;
+
+  if(!gridProfile || !gridProfile.shared_mobility_assessment){
+    el.innerHTML = `<p style="color:var(--mu);">Select a grid to load shared mobility trigger signals.</p>`;
+    return;
+  }
+
+  const signals = Array.isArray(gridProfile.shared_mobility_assessment.trigger_signals)
+    ? gridProfile.shared_mobility_assessment.trigger_signals
+    : [];
+
+  if(!signals.length){
+    el.innerHTML = `<p style="color:var(--mu);">No strong shared mobility trigger signals were identified for this grid.</p>`;
+    return;
+  }
+
+  el.innerHTML = `
+    <div style="background:rgba(255,255,255,0.05);border:1px solid var(--bd);border-radius:var(--rs);padding:10px 12px;">
+      ${signals.map(s => `<div style="font-size:12px;color:var(--mu);line-height:1.7;margin-bottom:4px;">• ${esc(s)}</div>`).join('')}
+    </div>
+  `;
+}
+
+function renderAllGalleryPanels(){
+  renderP04();
+
+  if(curGrid){
+    const props = curGrid.properties;
+    renderP01(props);
+    renderP02(props);
+    renderP06Module();
+    renderP07(curGridProfile, curAI);
+    renderP07Signals(curGridProfile, curAI);
+    document.getElementById('g-grid-ref').textContent = `Grid #${props.id}`;
+  }else{
+    renderP07(null, null);
+    renderP07Signals(null, null);
+  }
+
+  if(curAI) renderP03(curAI);
+  renderP05(selImage, curPromptRes);
+  renderP06Module();
+}
+
+const map=L.map("map",{zoomControl:true}).setView([10.78,106.69],11);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{attribution:"Tiles © Esri",maxZoom:19}).addTo(map);
+map.createPane("streetPointsPane");map.getPane("streetPointsPane").style.zIndex=640;
+map.createPane("busStopsPane");map.getPane("busStopsPane").style.zIndex=650;
+
+const detailsEl=document.getElementById("details"),
+      legendEl=document.getElementById("legend");
+
+const mlyPanelEl=document.getElementById("mly-panel"),
+      closeMlyBtn=document.getElementById("close-mly"),
+      genBtn=document.getElementById("gen-btn"),
+      refreshAiBtn=document.getElementById("refresh-ai-btn");
+let clusterLayer=null,spLayer=null,bsLayer=null,selGridLayer=null;
+let allSP=[],allBS=[],curSP=[],curBS=[];
+let selImage=null,curGrid=null,curAI=null,curPromptRes=null,curGridProfile=null,viewer=null;
+
+let p06SceneResult = null;
+let p06PromptResult = null;
+let p06GeneratedImageUrl = null;
+let p06SliderPos = 50;
+let p06Dragging = false;
+
+function renderLegend(){
+  let h=`<div class="lgt">Cluster Outline</div>`;
+  h+=Object.entries(CLUSTER_NAME_MAP).map(([c,n])=>`<div class="lgi"><span class="lgsw" style="background:${CLUSTER_COLOR_MAP[c]}"></span><span>${c}: ${n}</span></div>`).join('');
+  h+=`<div class="lgt">Reference Points</div><div class="lgi"><span class="lgsw" style="background:#60a5fa"></span><span>Street-view Points</span></div><div class="lgi"><span class="lgsw" style="background:#f87171"></span><span>Bus Stops</span></div>`;
+  legendEl.innerHTML=h;
+}
+
+function getLU(props){return[["lu_residential","Residential"],["lu_mix_use","Mixed Use"],["lu_public_use","Public Use"],["lu_education","Education"],["lu_industrial","Industrial"],["lu_transportation","Transportation"],["lu_infrastructure","Infrastructure"],["lu_green","Green"],["lu_water","Water"],["lu_others","Others"]].map(([k,l])=>({label:l,value:Number(props[k]??0)})).sort((a,b)=>b.value-a.value);}
+function renderLU(props){const r=getLU(props),mx=Math.max(...r.map(i=>i.value),0.0001);return`<div style="margin-top:5px;">${r.map(item=>{const w=Math.max((item.value/mx)*100,item.value>0?4:0);return`<div class="tree-n"><div class="tree-h"><div class="tree-l">${esc(item.label)}</div><div class="tree-v">${item.value.toFixed(3)}</div></div><div class="tree-bw"><div class="tree-b" style="width:${w}%;"></div></div></div>`;}).join('')}</div>`;}
+function buildRadarHtml(){return`<div class="radar-card"><div class="lbl">Urban Indicator Profile — City-wide Z-score</div><div id="rc-con"><canvas id="radar-canvas" width="360" height="300"></canvas></div><div class="rl"><div class="rli"><div class="rld" style="background:#8db7ff;"></div>Available</div><div class="rli"><div class="rld" style="background:rgba(255,255,255,0.2);"></div>Missing</div><div class="rli" style="gap:5px;"><svg width="16" height="7"><line x1="0" y1="3.5" x2="16" y2="3.5" stroke="#8db7ff" stroke-width="1.4" stroke-dasharray="4,3" opacity=".6"/></svg>Zero</div></div></div>`;}
+function cbadge(props){const co=props.cluster_30min,col=CLUSTER_COLOR_MAP[co]||'#8fa3ba';return`<div class="cbadge" style="background:${col}20;border-color:${col}40;color:${col}"><div class="cdot" style="background:${col}"></div>${esc(props.cluster_name||'Unknown')}</div>`;}
+function buildDetails(props,cHtml,luHtml,extra=""){return`${buildRadarHtml()}<div class="dc"><div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;"><div><div class="lbl">Grid ID</div><div class="val">${esc(props.id||"N/A")}</div></div>${cbadge(props)}</div></div><div class="dc"><div class="lbl">Dominant Land Use</div><div class="val">${esc(luName(props.dominant_lu))}</div></div><div class="dc"><div class="lbl">Reference Points</div><div class="val sm">Street-view: <em>${curSP.length}</em> &nbsp;·&nbsp; Bus stops: <em>${curBS.length}</em></div></div><div class="dc"><div class="lbl">Land Use Composition</div>${luHtml}</div><div class="dc"><div class="lbl">Congestion by Time Period</div><div style="margin-top:7px;">${cHtml}</div></div>${extra}`;}
+
+function renderLoading(props){
+  aiBadge.style.display='none';
+  if(refreshAiBtn) refreshAiBtn.style.display='inline-flex';
+  detailsEl.innerHTML=`${buildRadarHtml()}<div class="dc"><div class="lbl">Grid ID</div><div class="val">${esc(props.id||"N/A")}</div>${cbadge(props)}</div><div class="sb loading">Loading AI diagnosis…</div>`;
+  drawRadar("radar-canvas",props);
+}
+
+function renderFallback(props,err=""){
+  aiBadge.style.display='none';
+  if(refreshAiBtn) refreshAiBtn.style.display='inline-flex';
+  const rec=Array.isArray(props.congestion_records)?props.congestion_records:[];
+  const ch=rec.length?rec.map(i=>`<div class="ci"><div class="lbl">Day Type</div><div class="val">${esc(i.day_type||"?")}</div><div class="lbl" style="margin-top:7px;">Time</div><div class="val">${esc(i.time_3hour_str||"?")}</div><div class="lbl" style="margin-top:7px;">Type</div><div class="val sm">${esc(i.congestion_type||"?")}</div></div>`).join(""):`<div class="sb">No congestion record.</div>`;
+  detailsEl.innerHTML=buildDetails(props,ch,renderLU(props),`<div class="dc"><div class="lbl">AI Status</div><div class="val sm" style="color:var(--red);">${esc(err||"AI request failed.")}</div></div>`);
+  drawRadar("radar-canvas",props);
+}
+
+function renderPromptBlock(ai){
+  if(!ai) return "";
+  const vs=Array.isArray(ai.selected_visual_strategies)?ai.selected_visual_strategies:[];
+  return`<div class="dc"><div class="lbl">Image Prompt Generated</div><div class="ci"><div class="lbl">Visual Strategies</div><div class="val sm">${vs.map(s=>esc(s)).join("<br>")||"N/A"}</div></div><div class="ci"><div class="lbl">Scene Summary</div><div class="val sm">${esc(ai.scene_summary||"")}</div></div><div class="ci"><div class="lbl">Image Prompt</div><div class="pbox">${esc(ai.image_generation_prompt||"")}</div></div><div class="ci"><div class="lbl">Negative Prompt</div><div class="pbox">${esc(ai.negative_prompt||"")}</div></div></div>`;
+}
+
+function renderAI(props,ai){
+  aiBadge.style.display='inline-flex';
+  if(refreshAiBtn) refreshAiBtn.style.display='inline-flex';
+  const rec=Array.isArray(props.congestion_records)?props.congestion_records:[];
+  const ch=rec.length?rec.map(i=>`<div class="ci"><div class="lbl">Day Type</div><div class="val">${esc(i.day_type||"?")}</div><div class="lbl" style="margin-top:7px;">Time</div><div class="val">${esc(i.time_3hour_str||"?")}</div><div class="lbl" style="margin-top:7px;">Type</div><div class="val sm">${esc(i.congestion_type||"?")}</div></div>`).join(""):`<div class="sb">No congestion record.</div>`;
+  const fc={'Bus/Metro Operation':'sc-bus','Walkability & Station Access':'sc-walk','First/Last Mile Connection':'sc-first','Traffic Management':'sc-traffic'};
+  const strats=Array.isArray(ai.recommended_strategies)?ai.recommended_strategies:[];
+  const sh=strats.length?strats.map(s=>`<div class="sc ${fc[s.family]||'sc-bus'}"><div class="sc-fam">${esc(s.family||"")}</div><div class="sc-name">${esc(s.strategy||"")}</div><div class="sc-reason">${esc(s.reason||"")}</div><div class="sc-foot"><span class="pri ${s.priority==='short-term'?'pshort':'pmed'}">${esc(s.priority||"")}</span></div></div>`).join(""):`<div class="sb">No strategy.</div>`;
+  const extra=`<div class="dc"><div class="lbl">Diagnosis</div><div class="val sm" style="font-size:12px;color:var(--tx);">${esc(ai.diagnosis||"")}</div></div><div class="dc"><div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;"><div><div class="lbl">Weekday</div><div class="val sm" style="font-size:11px;">${esc(ai.weekday_pattern||"")}</div></div><div><div class="lbl">Weekend</div><div class="val sm" style="font-size:11px;">${esc(ai.weekend_pattern||"")}</div></div></div></div><div class="dc"><div class="lbl">Problem Logic</div><div class="val sm" style="font-size:12px;color:var(--tx);">${esc(ai.problem_logic||"")}</div></div><div class="dc"><div class="lbl">Strategies</div><div style="margin-top:7px;">${sh}</div></div><div class="sum-q">${esc(ai.summary||"")}</div>${renderPromptBlock(curPromptRes)}`;
+  detailsEl.innerHTML=buildDetails(props,ch,renderLU(props),extra);
+  drawRadar("radar-canvas",props);
+}
+
+// Stores the blob URL of the current Mapillary image (set in on("image") event)
+let selImageBlobUrl = null;
+let viewerReady = false;
+
+function initMly(){
+  if(viewer) return;
+  const {Viewer}=mapillary;
+  viewer=new Viewer({accessToken:MAPILLARY_TOKEN,container:"mly"});
+
+  viewer.on("image",async(event)=>{
+    viewerReady = true;
+    try{
+      const img = event.image;
+      const imgId = String(img.id);
+
+      // The Mapillary SDK stores the image as a blob URL internally.
+      // Intercept it from all known property paths in mapillary-js 4.x
+      selImageBlobUrl = null;
+      selImageThumbUrl = null;
+
+      // Check direct properties on the image object
+      for(const key of Object.keys(img)){
+        const val = img[key];
+        if(typeof val === 'string'){
+          if(val.startsWith('blob:'))  { selImageBlobUrl  = val; break; }
+          if(val.startsWith('http'))   { selImageThumbUrl = selImageThumbUrl || val; }
+        }
+      }
+
+      // Deeper: check img.image (the inner Image element mapillary-js uses)
+      if(!selImageBlobUrl){
+        const inner = img.image || img._image || img.imageElement;
+        if(inner instanceof HTMLImageElement && inner.src){
+          if(inner.src.startsWith('blob:'))       selImageBlobUrl  = inner.src;
+          else if(inner.src.startsWith('http'))   selImageThumbUrl = inner.src;
+        }
+      }
+
+      // Scan one level deeper into sub-objects
+      if(!selImageBlobUrl){
+        for(const key of Object.keys(img)){
+          const sub = img[key];
+          if(sub && typeof sub === 'object' && !Array.isArray(sub)){
+            for(const k2 of Object.keys(sub)){
+              const v2 = sub[k2];
+              if(typeof v2 === 'string'){
+                if(v2.startsWith('blob:'))  { selImageBlobUrl  = v2; break; }
+                if(v2.startsWith('http'))   { selImageThumbUrl = selImageThumbUrl || v2; }
+              }
+            }
+            if(selImageBlobUrl) break;
+          }
+        }
+      }
+
+      console.log('[Mapillary] image id:', imgId, '| blob:', selImageBlobUrl, '| thumb:', selImageThumbUrl);
+
+      const matched=allSP.find(p=>p.image_id===imgId);
+      if(matched){
+        selImage=matched;
+        const el=document.getElementById("mly-info");
+        if(el) el.innerHTML=`<div class="val sm"><em>${esc(imgId)}</em><br>${esc(matched.time_local_dt||"N/A")} · ${esc(matched.day_type||"")} · ${esc(matched.time_3hour_str||"")}</div>`;
+      }else{
+        selImage={...(selImage??{}),image_id:imgId};
+        const el=document.getElementById("mly-info");
+        if(el) el.innerHTML=`<div class="val sm"><em>${esc(imgId)}</em><br><span style="color:var(--amber);">Not in dataset</span></div>`;
+      }
+      genBtn.disabled=false;
+      resetP06Module();
+    }catch(e){console.warn(e);}
+  });
+}
+
+function clrLayers(){if(spLayer){map.removeLayer(spLayer);spLayer=null;}if(bsLayer){map.removeLayer(bsLayer);bsLayer=null;}}
+function hlGrid(layer){if(selGridLayer&&clusterLayer){try{clusterLayer.resetStyle(selGridLayer);}catch(e){}}selGridLayer=layer;if(selGridLayer){selGridLayer.setStyle({weight:3.5,opacity:1});selGridLayer.bringToFront();}}
+function spRadius(){const z=map.getZoom();return z<=13?1:z===14?1.5:z===15?2:z===16?3:4;}
+function bsRadius(){const z=map.getZoom();return z<=13?2:z===14?2.5:z===15?3:z===16?4:5;}
+
+function renderSP(pts){
+  if(spLayer)map.removeLayer(spLayer);
+  spLayer=L.layerGroup(pts.map(p=>{
+    const m=L.circleMarker([p.lat,p.lon],{pane:"streetPointsPane",radius:spRadius(),color:"#60a5fa",fillColor:"#60a5fa",fillOpacity:.85,weight:1,bubblingMouseEvents:false});
+    m.bindPopup(`<strong>Street View</strong><br>${esc(p.image_id)}<br>${esc(p.time_local_dt||"N/A")}`);
+    m.on("click",e=>{if(e.originalEvent)e.originalEvent.stopPropagation();handleSPClick(p);});
+    return m;
+  })).addTo(map);
+}
+
+function renderBS(pts){
+  if(bsLayer)map.removeLayer(bsLayer);
+  bsLayer=L.layerGroup(pts.map(p=>{
+    const m=L.circleMarker([p.lat,p.lon],{pane:"busStopsPane",radius:bsRadius(),color:"#f87171",fillColor:"#f87171",fillOpacity:.9,weight:1,bubblingMouseEvents:false});
+    m.bindPopup(`<strong>Bus Stop</strong><br>${esc(p.name||"N/A")}`);
+    m.on("click",e=>{if(e.originalEvent)e.originalEvent.stopPropagation();});
+    return m;
+  })).addTo(map);
+}
+
+map.on("zoomend",()=>{
+  if(spLayer) spLayer.eachLayer(m=>{if(m.setRadius)m.setRadius(spRadius());});
+  if(bsLayer) bsLayer.eachLayer(m=>{if(m.setRadius)m.setRadius(bsRadius());});
+});
+
+// ─────────────────────────────────────────────────────────────
+// PREVIEW LAYER — handleSPClick
+// Responsibilities: update selImage, show Mapillary viewer.
+// Does NOT call any backend. Does NOT download any image.
+// Does NOT trigger AI. The only "network" is Mapillary JS SDK
+// loading its own viewer tile — this is unavoidable and is purely
+// for the human user to see the scene.
+// ─────────────────────────────────────────────────────────────
+async function handleSPClick(p){
+  selImage = p;
+  curPromptRes = null;
+
+  // Unlock old P05 gen-btn (legacy path, still useful)
+  genBtn.disabled = false;
+
+  // Show Mapillary preview panel
+  mlyPanelEl.classList.remove("hidden");
+
+  const el = document.getElementById("mly-info");
+  if(el){
+    el.innerHTML = `<div class="val sm"><em>${esc(p.image_id)}</em><br>${esc(p.time_local_dt||"N/A")} · ${esc(p.day_type||"")} · ${esc(p.time_3hour_str||"")}</div>`;
+  }
+
+  // Load Mapillary viewer (preview only — no backend involved)
+  // IMPORTANT: never overwrite #mly innerHTML — that destroys the Viewer DOM.
+  // AbortError is normal: it fires when a previous moveTo is interrupted by a
+  // faster click. Treat it as a no-op. Only show errors for genuine failures.
+  initMly();
+  try{
+    await viewer.moveTo(p.image_id);
+  }catch(err){
+    const isAbort = err && (
+      err.name === 'AbortError' ||
+      (typeof err.message === 'string' && err.message.toLowerCase().includes('abort'))
+    );
+    if(!isAbort){
+      // Genuine failure — show error in the info bar, NOT inside #mly
+      const el = document.getElementById("mly-info");
+      if(el) el.innerHTML = `<div class="val sm" style="color:var(--red);">Could not load image <em>${esc(p.image_id)}</em>. Try another point.</div>`;
+      console.warn('moveTo failed:', err);
+    }
+    // AbortError = silently ignored, the next moveTo will succeed
+  }
+
+  // Update gallery panels that depend on selImage (metadata only, no image fetch)
+  renderP05(selImage, curPromptRes);
+  // Reset P06 — clears previous results, shows metadata, does NOT fetch image
+  resetP06Module();
+}
+
+async function handleGridClick(feature,layer){
+  const props = feature.properties;
+
+  curGrid = feature;
+  curAI = null;
+  curPromptRes = null;
+  curGridProfile = null;
+  selImage = null;
+
+  genBtn.disabled = true;
+  mlyPanelEl.classList.add("hidden");
+
+  hlGrid(layer);
+  renderLoading(props);
+  clrLayers();
+
+  curSP = allSP.filter(pt => turf.booleanPointInPolygon(turf.point([pt.lon, pt.lat]), feature));
+  curBS = allBS.filter(pt => turf.booleanPointInPolygon(turf.point([pt.lon, pt.lat]), feature));
+
+  renderSP(curSP);
+  renderBS(curBS);
+
+  renderP01(props);
+  renderP02(props);
+  renderP06Module();
+  renderP07(null, null);
+  renderP07Signals(null, null);
+  resetP06Module();
+
+  document.getElementById('g-grid-ref').textContent = `Grid #${props.id}`;
+
+  try{
+    setStatus(`Loading diagnosis for grid ${props.id}...`, "loading");
+
+    const d = await fetchDiag(props.id);
+
+    curAI = d.ai_result || {};
+    curGridProfile = d.grid_profile || null;
+
+    renderAI(props, curAI);
+    renderP03(curAI);
+    renderP06Module();
+    renderP07(curGridProfile, curAI);
+    renderP07Signals(curGridProfile, curAI);
+
+    setStatus(
+      d.source === "database"
+        ? `Grid ${props.id} loaded from database cache`
+        : `Grid ${props.id} analysed successfully`,
+      "normal"
+    );
+  }catch(err){
+    console.error(err);
+    setStatus(err.message, "error");
+    renderFallback(props, err.message);
+    renderP07(null, null);
+    renderP07Signals(null, null);
+  }
+}
+
+async function forceReanalyseCurrentGrid(){
+  if(!curGrid) return;
+
+  const props = curGrid.properties;
+  curAI = null;
+  curPromptRes = null;
+  curGridProfile = null;
+
+  renderLoading(props);
+  renderP07(null, null);
+  renderP07Signals(null, null);
+
+  try{
+    setStatus(`Re-analysing grid ${props.id}...`, "loading");
+
+    const d = await reanalyzeDiag(props.id);
+
+    curAI = d.ai_result || {};
+    curGridProfile = d.grid_profile || null;
+
+    if(refreshAiBtn) refreshAiBtn.style.display = "inline-flex";
+
+    renderAI(props, curAI);
+    renderP03(curAI);
+    renderP06Module();
+    renderP07(curGridProfile, curAI);
+    renderP07Signals(curGridProfile, curAI);
+
+    setStatus(`Grid ${props.id} re-analysed and database updated`, "normal");
+  }catch(err){
+    console.error(err);
+    setStatus(err.message, "error");
+    renderFallback(props, err.message);
+    renderP07(null, null);
+    renderP07Signals(null, null);
+  }
+}
+
+async function handleGenPrompt(){
+  if(!curGrid||!curAI||!selImage){alert("Please select a grid and a street-view point first.");return;}
+  genBtn.disabled=true;const ot=genBtn.textContent;genBtn.textContent="Generating…";
+  try{
+    const props=curGrid.properties;
+    const r=await fetchPrompt({
+      grid_id:String(props.id),
+      cluster_name:props.cluster_name,
+      dominant_lu:props.dominant_lu,
+      diagnosis:curAI.diagnosis||"",
+      problem_logic:curAI.problem_logic||"",
+      recommended_strategies:Array.isArray(curAI.recommended_strategies)?curAI.recommended_strategies:[],
+      street_image:{
+        image_id:selImage.image_id,
+        time_local_dt:selImage.time_local_dt||"",
+        day_type:selImage.day_type||"",
+        time_3hour_str:selImage.time_3hour_str||""
+      }
+    });
+    curPromptRes=r.ai_result||{};
+    renderAI(props,curAI);
+    renderP05(selImage,curPromptRes);
+  }catch(err){
+    console.error(err);
+    alert(`Failed to generate image prompt.\n${err.message}`);
+  }finally{
+    genBtn.disabled=!selImage;
+    genBtn.textContent=ot;
+  }
+}
+
+async function fetchDiag(id){
+  const r=await fetch(`${API_BASE}/api/diagnosis/${encodeURIComponent(id)}`);
+  if(!r.ok){const t=await r.text();throw new Error(`Diagnosis failed: ${r.status} ${t}`);}
+  return r.json();
+}
+
+async function reanalyzeDiag(id){
+  const r = await fetch(`${API_BASE}/api/diagnosis/${encodeURIComponent(id)}/reanalyze`, {
+    method: "POST"
+  });
+  if(!r.ok){
+    const t = await r.text();
+    throw new Error(`Re-analyse failed: ${r.status} ${t}`);
+  }
+  return r.json();
+}
+
+async function fetchPrompt(p){
+  const r=await fetch(`${API_BASE}/api/image-prompt`,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(p)
+  });
+  if(!r.ok){const t=await r.text();throw new Error(`Prompt failed: ${r.status} ${t}`);}
+  return r.json();
+}
+
+function loadCSV(){
+  return new Promise((res,rej)=>{
+    Papa.parse(FILES.streetPoints,{
+      download:true,header:true,dynamicTyping:true,
+      complete:(r)=>{
+        allSP=(r.data||[]).filter(d=>d.image_id&&d.lat!=null&&d.lon!=null).map(d=>({
+          image_id:String(d.image_id),sequence_id:d.sequence_id,lat:Number(d.lat),lon:Number(d.lon),
+          time_utc:d.time_utc,time_local:d.time_local,time_local_dt:d.time_local_dt,
+          day_type:d.day_type,time_3hour_str:d.time_3hour_str,grid_id:d.id
+        }));
+        res(allSP);
+      },
+      error:rej
+    });
+  });
+}
+
+async function loadBS(){
+  const r=await fetch(FILES.busStops);
+  if(!r.ok) throw new Error(`Failed: ${FILES.busStops}`);
+  const d=await r.json();
+  allBS=(d.features||[]).filter(f=>f.geometry&&f.geometry.type==="Point").map(f=>({
+    osm_id:f.properties?.osm_id,code:f.properties?.code,fclass:f.properties?.fclass,name:f.properties?.name,
+    lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]
+  }));
+  return allBS;
+}
+
+function buildMerged(cGeo,lGeo){
+  const lM=new Map(),cM=new Map();
+  for(const f of lGeo.features||[]){
+    const p=f.properties||{},id=String(p.id);
+    if(!id||id==="None") continue;
+    lM.set(id,{
+      cluster_30min:p.cluster_30min,cluster_name:CLUSTER_NAME_MAP[p.cluster_30min]||`Cluster ${p.cluster_30min}`,
+      dominant_lu:p.dominant_lu||"N/A",
+      lu_education:p.lu_education??0,lu_green:p.lu_green??0,lu_industrial:p.lu_industrial??0,
+      lu_infrastructure:p.lu_infrastructure??0,lu_mix_use:p.lu_mix_use??0,lu_others:p.lu_others??0,
+      lu_public_use:p.lu_public_use??0,lu_residential:p.lu_residential??0,lu_transportation:p.lu_transportation??0,lu_water:p.lu_water??0,
+      pop_est_grid_scaled:p.pop_est_grid_scaled,CI_final_mean_scaled:p.CI_final_mean_scaled,n_motorcycle_scaled:p.n_motorcycle_scaled,
+      share_motorcycle_all_scaled:p.share_motorcycle_all_scaled,acc30_500m_mean_scaled:p.acc30_500m_mean_scaled,
+      walk_mean_500m_scaled:p.walk_mean_500m_scaled,seat_sum_avg_scaled:p.seat_sum_avg_scaled,geometry:f.geometry
+    });
+  }
+  for(const f of cGeo.features||[]){
+    const p=f.properties||{},id=String(p.id);
+    if(!id||id==="None") continue;
+    if(!cM.has(id)) cM.set(id,[]);
+    cM.get(id).push({day_type:p.day_type||"Unknown",time_3hour_str:p.time_3hour_str||"Unknown",congestion_type:p.congestion_type||"Unknown"});
+  }
+  return {
+    type:"FeatureCollection",
+    features:[...lM.entries()].map(([id,info])=>({
+      type:"Feature",
+      geometry:info.geometry,
+      properties:{
+        id,cluster_30min:info.cluster_30min,cluster_name:info.cluster_name,dominant_lu:info.dominant_lu,
+        lu_education:info.lu_education,lu_green:info.lu_green,lu_industrial:info.lu_industrial,
+        lu_infrastructure:info.lu_infrastructure,lu_mix_use:info.lu_mix_use,lu_others:info.lu_others,
+        lu_public_use:info.lu_public_use,lu_residential:info.lu_residential,lu_transportation:info.lu_transportation,lu_water:info.lu_water,
+        pop_est_grid_scaled:info.pop_est_grid_scaled,CI_final_mean_scaled:info.CI_final_mean_scaled,n_motorcycle_scaled:info.n_motorcycle_scaled,
+        share_motorcycle_all_scaled:info.share_motorcycle_all_scaled,acc30_500m_mean_scaled:info.acc30_500m_mean_scaled,
+        walk_mean_500m_scaled:info.walk_mean_500m_scaled,seat_sum_avg_scaled:info.seat_sum_avg_scaled,
+        congestion_records:(cM.get(id)||[]).sort((a,b)=>{const dc=String(a.day_type).localeCompare(String(b.day_type));return dc!==0?dc:toMin(a.time_3hour_str)-toMin(b.time_3hour_str);})
+      }
+    }))
+  };
+}
+
+async function loadData(){
+  try{
+    setStatus("Loading data…","loading");
+    const [cRes,lRes]=await Promise.all([fetch(FILES.congestion),fetch(FILES.landuseGrid)]);
+    if(!cRes.ok) throw new Error(`Failed: ${FILES.congestion}`);
+    if(!lRes.ok) throw new Error(`Failed: ${FILES.landuseGrid}`);
+    const cGeo=await cRes.json(),lGeo=await lRes.json();
+    await Promise.all([loadCSV(),loadBS()]);
+    const merged=buildMerged(cGeo,lGeo);
+    if(clusterLayer) map.removeLayer(clusterLayer);
+    clusterLayer=L.geoJSON(merged,{
+      style:f=>{const c=f.properties.cluster_30min;return{color:CLUSTER_COLOR_MAP[c]||"#666",weight:1.6,fillColor:CLUSTER_COLOR_MAP[c]||"#666",fillOpacity:0,opacity:.9};},
+      onEachFeature:(feature,layer)=>{
+        const p=feature.properties;
+        layer.bindTooltip(`${esc(p.id)} · ${esc(p.cluster_name)}`);
+        layer.on({
+          click:()=>handleGridClick(feature,layer),
+          mouseover:e=>{if(selGridLayer!==layer)e.target.setStyle({weight:2.8,opacity:1});e.target.bringToFront();},
+          mouseout:e=>{if(selGridLayer!==layer)clusterLayer.resetStyle(e.target);}
+        });
+      }
+    }).addTo(map);
+    const b=clusterLayer.getBounds();if(b.isValid()) map.fitBounds(b.pad(0.03));
+    setStatus(`${merged.features.length} grids · ${allSP.length} street-view pts · ${allBS.length} bus stops`);
+    renderP04();
+  }catch(err){
+    console.error(err);
+    setStatus(err.message,"error");
+  }
+}
+
+const BA_CASES=[
+  {title:'Case 01',desc:'The intervention transforms an informal, motorcycle-dominated street into a structured, transit-oriented mobility node by reorganizing traffic, upgrading the bus stop into a smart hub, and integrating first/last-mile shared mobility systems.',prompt:"Transform this street scene into a structured, transit-oriented urban corridor by adding a clearly designated motorcycle lane separated from mixed traffic, widening and decluttering the sidewalk, introducing a modern bus stop with shelter, seating, and real-time digital information display, integrating a micro-mobility parking area with shared electric scooters, improving pedestrian crossings with clear zebra markings, and adding street trees for shading, while keeping the original camera angle, perspective, building layout, and street geometry unchanged, ensuring realistic proportions and depth scaling of people and vehicles, in a photorealistic style with natural daylight, soft shadows, real urban textures, slight imperfections, high detail and sharp focus, Southeast Asian city context, negative prompt: cartoon, illustration, CGI rendering, unrealistic proportions, distorted perspective, oversized objects, blurry, low resolution, over-saturated colors, futuristic elements",before:'assets/case_01_before.png',after:'assets/case_01_after.png'},
+  {title:'Case 02',desc:'Reconfiguration of a highway-adjacent metro corridor into a transit-oriented multimodal street, introducing dedicated bus lanes, organized traffic flow, improved pedestrian access, and integrated micro-mobility and station connectivity.',prompt:"Transform this wide urban roadway adjacent to an elevated metro station into a transit-oriented multimodal corridor by introducing a dedicated bus lane with clear road markings, adding a modern bus stop with shelter, seating, and real-time digital information displays, integrating a micro-mobility hub with shared electric scooters and a battery swap station, improving pedestrian access with widened sidewalks, safer crossings, and clear pathways to the station, organizing traffic lanes to reduce conflict, and enhancing the streetscape with trees and greenery, while strictly preserving the original camera angle, perspective, road alignment, and station structure, ensuring realistic proportions and depth consistency, photorealistic style with natural daylight, accurate shadows, real urban textures, slight imperfections, high detail, Southeast Asian city context, negative prompt: cartoon, CGI, illustration, unrealistic scale, distorted perspective, oversized objects, blurry, low resolution, futuristic or sci-fi elements",before:'assets/case_02_before.png',after:'assets/case_02_after.png'},
+  {title:'Case 03',desc:'Upgrade of a basic roadside bus stop into an integrated micro-mobility hub, adding shared electric scooters, battery swapping facilities, enhanced shelter design, and improved pedestrian interface to support first/last-mile connectivity.',prompt:"Transform this roadside bus stop into an integrated micro-mobility hub by upgrading the shelter with a modern design, adding seating and real-time digital transit information displays, introducing a dedicated parking area with shared electric scooters and a battery swapping station, improving sidewalk quality and pedestrian access, organizing the curb space to separate waiting, parking, and movement zones, and enhancing greenery and shading elements, while strictly preserving the original camera angle, perspective, street layout, and surrounding buildings, ensuring realistic proportions and depth consistency, photorealistic style with natural daylight, accurate shadows, real urban textures, slight imperfections, high detail, Southeast Asian city context, negative prompt: cartoon, CGI, illustration, unrealistic scale, distorted perspective, oversized objects, blurry, low resolution, futuristic or sci-fi elements",before:'assets/case_03_before.png',after:'assets/case_03_after.png'},
+  {title:'Case 04',desc:'Transformation of a mono-functional metro viaduct corridor into an active transit-oriented streetscape, introducing station-front amenities, integrated bus stops, micro-mobility facilities, and enhanced pedestrian environments to activate underutilized space.',prompt:"Transform this elevated metro corridor streetscape into an active, transit-oriented urban environment by introducing a modern bus stop with shelter, seating, and real-time digital information displays beneath the viaduct, adding a micro-mobility hub with shared electric scooters and charging or battery swap facilities, improving pedestrian sidewalks with greenery, lighting, and clear pathways, activating the ground level with small commercial kiosks or station-related uses, organizing traffic lanes with clearer markings, and enhancing overall spatial quality, while strictly preserving the original camera angle, perspective, viaduct structure, and surrounding buildings, ensuring realistic proportions and depth consistency, photorealistic style with natural daylight, accurate shadows, real urban textures, slight imperfections, high detail, Southeast Asian city context, negative prompt: cartoon, CGI, illustration, unrealistic scale, distorted perspective, oversized objects, blurry, low resolution, futuristic or sci-fi elements",before:'assets/case_04_before.png',after:'assets/case_04_after.png'}
+];
+let baIdx=0,baPos=50,baDrag=false;
+
+function initBA(){
+  document.getElementById('ba-list').innerHTML=BA_CASES.map((c,i)=>`
+    <button type="button" class="ba-item${i===0?' active':''}" onclick="selectBA(${i})">
+      <div class="ba-thumb"><img src="${c.after}" alt="${c.title}" onerror="this.style.display='none';this.parentElement.style.fontSize='22px';this.parentElement.textContent='Image';"/></div>
+      <div class="ba-itext"><div class="ba-ititle">${c.title}</div><div class="ba-isub">${c.desc}</div></div>
+    </button>`).join('');
+  loadBACase(0);
+}
+function selectBA(i){baIdx=i;baPos=50;document.querySelectorAll('#ba-list .ba-item').forEach((el,j)=>el.classList.toggle('active',j===i));loadBACase(i);}
+function loadBACase(i){
+  const c=BA_CASES[i];
+  document.getElementById('ba-vtitle').textContent=c.title;
+  document.getElementById('ba-vsub').textContent=c.desc||'';
+  document.getElementById('ba-before').src=c.before;
+  document.getElementById('ba-after').src=c.after;
+  document.getElementById('ba-prompt').textContent=c.prompt||'';
+  document.getElementById('ba-pills').innerHTML=BA_CASES.map((c2,j)=>`
+    <button type="button" class="ba-pill${j===i?' active':''}" onclick="selectBA(${j})">
+      <div class="ba-pill-thumb"><img src="${c2.after}" alt="${c2.title}" onerror="this.parentElement.textContent='I'"/></div>
+      <span>${c2.title}</span>
+    </button>`).join('');
+  updateBASlider(50);
+}
+function updateBASlider(pct){
+  baPos=Math.max(0,Math.min(100,pct));
+  document.getElementById('ba-after-wrap').style.width=baPos+'%';
+  document.getElementById('ba-slider').style.left=baPos+'%';
+  document.getElementById('ba-after').style.width=(100/Math.max(baPos/100,0.0001))+'%';
+  document.getElementById('ba-vstatus').textContent='Reveal '+Math.round(baPos)+'%';
+}
+function baFromX(clientX){
+  const r=document.getElementById('ba-compare').getBoundingClientRect();
+  updateBASlider(((clientX-r.left)/r.width)*100);
+}
+document.getElementById('ba-handle')?.addEventListener('mousedown',e=>{baDrag=true;baFromX(e.clientX);});
+document.getElementById('ba-compare')?.addEventListener('mousedown',e=>{baDrag=true;baFromX(e.clientX);});
+window.addEventListener('mousemove',e=>{if(baDrag)baFromX(e.clientX);});
+window.addEventListener('mouseup',()=>{baDrag=false;});
+document.getElementById('ba-compare')?.addEventListener('touchstart',e=>{const t=e.touches[0];if(t){baDrag=true;baFromX(t.clientX);}}, {passive:true});
+window.addEventListener('touchmove',e=>{if(baDrag){const t=e.touches[0];if(t)baFromX(t.clientX);}}, {passive:true});
+window.addEventListener('touchend',()=>{baDrag=false;});
+
+closeMlyBtn?.addEventListener("click",()=>{
+  mlyPanelEl.classList.add("hidden");
+  selImage=null;
+  genBtn.disabled=true;
+});
+
+genBtn?.addEventListener("click",handleGenPrompt);
+document.getElementById('p06-analyse-btn')?.addEventListener('click', runP06SceneAnalysis);
+document.getElementById('p06-build-btn')?.addEventListener('click', runP06BuildPrompt);
+document.getElementById('p06-generate-btn')?.addEventListener('click', runP06GenerateImage);
+refreshAiBtn?.addEventListener("click",forceReanalyseCurrentGrid);
+async function fetchViewerImageBase64(){
+
+  async function urlToBase64(url){
+    const res = await fetch(url);
+    if(!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function imgElementToBase64(imgEl){
+    // Draw the already-loaded <img> onto an offscreen canvas.
+    // This works even for blob: URLs with no-cors restrictions,
+    // because we're not fetching — we're drawing an element that's
+    // already rendered in our own page.
+    const canvas = document.createElement('canvas');
+    canvas.width  = imgEl.naturalWidth  || imgEl.width  || 1024;
+    canvas.height = imgEl.naturalHeight || imgEl.height || 512;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    if(dataUrl === 'data:,') throw new Error('Canvas is empty (tainted or zero-size)');
+    return dataUrl.split(',')[1];
+  }
+
+  // Strategy 1: draw any loaded <img> inside #mly onto canvas
+  const mlyImgs = Array.from(document.querySelectorAll('#mly img'))
+    .filter(i => i.naturalWidth > 100); // ignore tiny icons
+  if(mlyImgs.length > 0){
+    try{
+      // Pick the largest image (most likely the street view photo)
+      const best = mlyImgs.reduce((a,b) => b.naturalWidth > a.naturalWidth ? b : a);
+      console.log('[P06] Drawing img to canvas:', best.src.slice(0,60), best.naturalWidth, 'x', best.naturalHeight);
+      return imgElementToBase64(best);
+    }catch(e){ console.warn('Strategy 1 (canvas draw) failed:', e); }
+  }
+
+  // Strategy 2: fetch the blob URL directly (works if same-origin blob)
+  if(selImageBlobUrl){
+    try{
+      console.log('[P06] Fetching blob URL:', selImageBlobUrl.slice(0,60));
+      return await urlToBase64(selImageBlobUrl);
+    }catch(e){ console.warn('Strategy 2 (blob fetch) failed:', e); }
+  }
+
+  // Strategy 3: fetch http thumb URL
+  if(selImageThumbUrl){
+    try{
+      console.log('[P06] Fetching thumb URL:', selImageThumbUrl.slice(0,60));
+      return await urlToBase64(selImageThumbUrl);
+    }catch(e){ console.warn('Strategy 3 (thumb URL) failed:', e); }
+  }
+
+  throw new Error('Could not capture image from Mapillary viewer. Check browser Console for [P06] logs.');
+}
+
+async function runP06SceneAnalysis(){
+  if(!selImage || !curGrid || !curAI) return;
+
+  try{
+    document.getElementById('p06-status').textContent = 'Capturing image from viewer...';
+    document.getElementById('p06-analyse-btn').disabled = true;
+
+    // Capture image in the browser — no backend network call needed
+    const image_base64 = await fetchViewerImageBase64();
+
+    document.getElementById('p06-status').textContent = 'Analysing scene with AI...';
+
+    const res = await fetch(`${API_BASE}/api/p06/scene-analysis`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        grid_id: String(curGrid.properties.id),
+        image_id: selImage.image_id,
+        image_base64,
+        diagnosis: curAI.diagnosis || '',
+        recommended_strategies: Array.isArray(curAI.recommended_strategies) ? curAI.recommended_strategies : []
+      })
+    });
+
+    if(!res.ok){
+      const t = await res.text();
+      throw new Error(`Scene analysis failed: ${res.status} ${t}`);
+    }
+
+    p06SceneResult = await res.json();
+
+    // Show the captured image as the "before" preview
+    document.getElementById('p06-before-img').src = `data:image/jpeg;base64,${image_base64}`;
+
+    renderP06Module();
+  }catch(err){
+    console.error(err);
+    document.getElementById('p06-status').textContent = err.message;
+    document.getElementById('p06-analyse-btn').disabled = false;
+  }
+}
+
+async function runP06BuildPrompt(){
+  if(!selImage || !curGrid || !curAI || !p06SceneResult) return;
+
+  try{
+    document.getElementById('p06-status').textContent = 'Building full prompt...';
+    document.getElementById('p06-build-btn').disabled = true;
+
+    // Normalize to string — Gemini sometimes returns arrays
+    const toStr = v => Array.isArray(v) ? v.join('\n') : (v || '');
+
+    const res = await fetch(`${API_BASE}/api/p06/build-prompt`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        grid_id: String(curGrid.properties.id),
+        image_id: selImage.image_id,
+        scene_understanding: toStr(p06SceneResult.scene_understanding),
+        design_changes: toStr(p06SceneResult.design_changes),
+        diagnosis: curAI.diagnosis || '',
+        recommended_strategies: Array.isArray(curAI.recommended_strategies) ? curAI.recommended_strategies : []
+      })
+    });
+
+    if(!res.ok){
+      const t = await res.text();
+      throw new Error(`Build prompt failed: ${res.status} ${t}`);
+    }
+
+    p06PromptResult = await res.json();
+    renderP06Module();
+  }catch(err){
+    console.error(err);
+    document.getElementById('p06-status').textContent = err.message;
+    document.getElementById('p06-build-btn').disabled = false;
+  }
+}
+
+async function runP06GenerateImage(){
+  const promptText = p06PromptResult && (p06PromptResult.full_prompt || p06PromptResult.final_prompt);
+  if(!promptText){ alert('No prompt available. Run Build Prompt first.'); return; }
+
+  try{
+    document.getElementById('p06-status').textContent = 'Generating after image...';
+    document.getElementById('p06-generate-btn').disabled = true;
+
+    const res = await fetch(`${API_BASE}/api/p06/generate-image`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        grid_id: String(curGrid.properties.id),
+        image_id: selImage.image_id,
+        full_prompt: promptText,
+        negative_prompt: p06PromptResult.negative_prompt || '',
+        // Send the Before photo for image-to-image editing — ensures viewpoint is preserved
+        image_base64: (() => {
+          const src = document.getElementById('p06-before-img').src;
+          if(src && src.startsWith('data:')) return src.split(',')[1];
+          return '';
+        })()
+      })
+    });
+
+    if(!res.ok){
+      const t = await res.text();
+      throw new Error(`Generate image failed: ${res.status} ${t}`);
+    }
+
+    const data = await res.json();
+    p06GeneratedImageUrl = data.generated_image_url || null;
+    renderP06Module();
+  }catch(err){
+    console.error(err);
+    document.getElementById('p06-status').textContent = err.message;
+    document.getElementById('p06-generate-btn').disabled = false;
+  }
+}
+function toggleP06Prompt(){
+  const wrap = document.getElementById('p06-prompt-wrap');
+  const arrow = document.getElementById('p06-prompt-arrow');
+  const open = wrap.style.display === 'none';
+  wrap.style.display = open ? 'block' : 'none';
+  arrow.style.transform = open ? 'rotate(180deg)' : '';
+}
+
+function toggleBaPrompt(){
+  const wrap = document.getElementById('ba-prompt-wrap');
+  const arrow = document.getElementById('ba-prompt-arrow');
+  const open = wrap.style.display === 'none';
+  wrap.style.display = open ? 'block' : 'none';
+  arrow.style.transform = open ? 'rotate(180deg)' : '';
+}
+
+function downloadP06Image(which){
+  const imgEl = document.getElementById(which === 'before' ? 'p06-ba-before' : 'p06-ba-after');
+  if(!imgEl || !imgEl.src) return;
+
+  const gridId = curGrid ? curGrid.properties.id : 'unknown';
+  const imageId = selImage ? selImage.image_id : 'unknown';
+  const filename = which === 'before'
+    ? `before_grid${gridId}_${imageId}.jpg`
+    : `after_grid${gridId}_AI_generated.png`;
+
+  // src is already a data URL (base64) — create link and click
+  const a = document.createElement('a');
+  a.href = imgEl.src;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function downloadP06BothImages(){
+  downloadP06Image('before');
+  // Small delay so browsers don't block the second download
+  setTimeout(() => downloadP06Image('after'), 300);
+}
+
+function updateP06Slider(pct){
+  p06SliderPos = Math.max(0, Math.min(100, pct));
+  const wrap = document.getElementById('p06-ba-after-wrap');
+  const slider = document.getElementById('p06-ba-slider');
+  const after = document.getElementById('p06-ba-after');
+  if(!wrap || !slider || !after) return;
+
+  wrap.style.width = p06SliderPos + '%';
+  slider.style.left = p06SliderPos + '%';
+  after.style.width = (100 / Math.max(p06SliderPos / 100, 0.0001)) + '%';
+}
+
+function p06FromX(clientX){
+  const box = document.getElementById('p06-ba-compare');
+  if(!box) return;
+  const r = box.getBoundingClientRect();
+  updateP06Slider(((clientX - r.left) / r.width) * 100);
+}
+
+document.getElementById('p06-ba-handle')?.addEventListener('mousedown',e=>{e.preventDefault();p06Dragging=true;p06FromX(e.clientX);});
+document.getElementById('p06-ba-compare')?.addEventListener('mousedown',e=>{p06Dragging=true;p06FromX(e.clientX);});
+window.addEventListener('mousemove',e=>{if(p06Dragging)p06FromX(e.clientX);});
+window.addEventListener('mouseup',()=>{p06Dragging=false;});
+document.getElementById('p06-ba-compare')?.addEventListener('touchstart',e=>{const t=e.touches[0];if(t){p06Dragging=true;p06FromX(t.clientX);}},{passive:true});
+window.addEventListener('touchmove',e=>{if(p06Dragging){const t=e.touches[0];if(t)p06FromX(t.clientX);}},{passive:true});
+window.addEventListener('touchend',()=>{p06Dragging=false;});
+renderLegend();
+loadData();
+initBA();
+</script>
+</body>
+</html>
